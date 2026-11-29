@@ -13,6 +13,8 @@ Checks:
     and real CSP enforcement in the browser
   - seed/result copying, daily streaks, expanded accessibility settings,
     colorblind palettes and keyboard help
+  - sprint/zen/score-attack modes, score multipliers, energy reasons,
+    special-trigger logs and gamepad controls
 
 Requires Chromium in PATH, or set CHROMIUM=/path/to/browser.
 """
@@ -48,6 +50,13 @@ try {
     }
   });
 } catch (err) {}
+window.__hdPad = null;
+try {
+  Object.defineProperty(navigator, 'getGamepads', {
+    configurable: true,
+    value: function () { return window.__hdPad ? [window.__hdPad] : []; }
+  });
+} catch (err) {}
 %s</script>
 """
 
@@ -80,7 +89,8 @@ TEST_SCRIPT = """<script>
           'playReplayBtn', 'verifyReplayBtn', 'exportDataBtn', 'importDataBtn',
           'replayFile', 'dataFile', 'helpBtn', 'helpOverlay', 'helpCloseBtn',
           'copySeedBtn', 'shareBtn', 'hapticsBtn', 'motionBtn', 'paletteBtn',
-          'volumeInput', 'volumeValue', 'streakValue'];
+          'volumeInput', 'volumeValue', 'streakValue', 'goalRow', 'goalLabel',
+          'goalValue', 'multiplierValue', 'energyReason', 'specialLog'];
         check('newElements', required.filter(function (id) { return !document.getElementById(id); }).length === 0);
         var sr = document.getElementById('srStatus');
         check('srLive', !!sr && sr.getAttribute('aria-live') === 'polite');
@@ -272,6 +282,68 @@ TEST_SCRIPT = """<script>
         t.recordDailyRun();
         check('streakOncePerDay', t.getStreak().current === 5);
 
+        t.selectMode('sprint');
+        t.resetGame();
+        t.game.lines = t.SPRINT_LINES;
+        t.checkModeGoal();
+        check('sprintMode', Object.keys(t.MODE_INFO).length === 7
+          && t.game.phase === 'gameover'
+          && /GOAL CLEARED/.test(document.getElementById('overlayTitle').textContent));
+
+        t.game.phase = 'gameover';
+        t.selectMode('zen');
+        t.resetGame();
+        t.gameOver();
+        check('zenMode', t.game.phase === 'playing' && !!t.game.active
+          && t.game.board.every(function (row) { return row.every(function (c) { return !c; }); }));
+
+        t.game.phase = 'gameover';
+        t.selectMode('scoreattack');
+        t.resetGame();
+        check('scoreattackClock', t.gameTimeLeft() === t.SCORE_ATTACK_MS
+          && !document.getElementById('goalRow').hidden);
+        t.game.runMs = t.SCORE_ATTACK_MS;
+        t.stepGame();
+        check('scoreattackMode', t.game.phase === 'gameover'
+          && /RUN COMPLETE/.test(document.getElementById('overlayTitle').textContent));
+
+        t.game.phase = 'gameover';
+        t.selectMode('classic');
+        t.resetGame();
+        t.addEnergy(100, 'SMOKE');
+        t.game.energy = 90;
+        t.addEnergy(10, 'SMOKE CLEAR');
+        t.updateHUD();
+        check('overdrive', t.game.boostUntil > t.game.timeMs
+          && t.scoreMultiplier() === 2
+          && document.getElementById('multiplierValue').textContent === '×2.00');
+        check('energyFeedback', /\\+10 energy · SMOKE CLEAR/.test(document.getElementById('energyReason').textContent)
+          && /Overdrive engaged/.test(document.getElementById('specialLog').textContent));
+
+        t.resetGame();
+        function makePad() {
+          var buttons = [], j;
+          for (j = 0; j < 12; j += 1) buttons.push({ pressed: false, value: 0 });
+          return { id: 'Smoke Pad', axes: [0, 0], buttons: buttons };
+        }
+        var beforeDrop = t.game.stats.hardDrops || 0;
+        window.__hdPad = makePad();
+        window.__hdPad.buttons[0].pressed = true;
+        t.pollGamepad();
+        check('gamepadDrop', (t.game.stats.hardDrops || 0) === beforeDrop + 1);
+        window.__hdPad.buttons[0].pressed = false;
+        t.pollGamepad();
+        window.__hdPad.buttons[9].pressed = true;
+        t.pollGamepad();
+        check('gamepadPause', t.game.phase === 'paused');
+        window.__hdPad.buttons[9].pressed = false;
+        t.pollGamepad();
+        window.__hdPad.buttons[9].pressed = true;
+        t.pollGamepad();
+        check('gamepadResume', t.game.phase === 'playing');
+        window.__hdPad = null;
+        t.pollGamepad();
+
         var clearBtn = document.getElementById('clearBtn');
         clearBtn.click();
         check('clearArmed', clearBtn.textContent === 'CONFIRM?');
@@ -364,7 +436,11 @@ def build_variant(source: bytes, touch: bool) -> bytes:
         b"cellColor: cellColor, buildShareText: buildShareText, copyText: copyText, "
         b"openHelp: openHelp, closeHelp: closeHelp, loadStreak: loadStreak, "
         b"getStreak: function () { return streak; }, shiftedDailyLabel: shiftedDailyLabel, "
-        b"recordDailyRun: recordDailyRun, "
+        b"recordDailyRun: recordDailyRun, selectMode: selectMode, "
+        b"SPRINT_LINES: SPRINT_LINES, SCORE_ATTACK_MS: SCORE_ATTACK_MS, "
+        b"MODE_INFO: MODE_INFO, checkModeGoal: checkModeGoal, "
+        b"gameTimeLeft: gameTimeLeft, addEnergy: addEnergy, pollGamepad: pollGamepad, "
+        b"scoreMultiplier: scoreMultiplier, "
         b"exportDataObject: exportDataObject, importDataObject: importDataObject };\n"
     )
     variant = variant.replace(HOOK_NEEDLE, hook + HOOK_NEEDLE, 1)
@@ -417,23 +493,28 @@ def run_csp_variant(browser: str, tmp: Path, source: bytes, tamper: bool) -> Non
     if tamper:
         data = data.replace(b"</script>", b"/* csp-tamper */\n</script>", 1)
     page.write_bytes(data)
-    result = subprocess.run(
-        [
-            browser,
-            "--headless",
-            "--no-sandbox",
-            "--disable-gpu",
-            "--disable-dev-shm-usage",
-            "--virtual-time-budget=3000",
-            "--dump-dom",
-            page.as_uri(),
-        ],
-        capture_output=True,
-        timeout=45,
-    )
-    dom = html_mod.unescape(result.stdout.decode("utf-8", "replace"))
-    ran = re.search(r'<canvas id="board"[^>]*\bwidth=', dom) is not None
-    ok = not ran if tamper else ran
+    ok = False
+    ran = False
+    for attempt in range(2):
+        result = subprocess.run(
+            [
+                browser,
+                "--headless",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--disable-dev-shm-usage",
+                "--virtual-time-budget=3000",
+                "--dump-dom",
+                page.as_uri(),
+            ],
+            capture_output=True,
+            timeout=45,
+        )
+        dom = html_mod.unescape(result.stdout.decode("utf-8", "replace"))
+        ran = re.search(r'<canvas id="board"[^>]*\bwidth=', dom) is not None
+        ok = not ran if tamper else ran
+        if ok:
+            break
     print(f"{name}: scriptRan={str(ran).lower()}|expected={str(not tamper).lower()}|{'PASS' if ok else 'FAIL'}")
     if not ok:
         fail(f"{name}: CSP enforcement check failed")

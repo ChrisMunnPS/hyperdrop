@@ -4,6 +4,22 @@ All notable changes to Hyperdrop are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 semantic versioning where practical.
 
+## v1.5 - 2026-11-29
+
+### Added
+
+- Three new modes: Sprint 40, Zen (no game over) and two-minute Score Attack.
+- Gamepad support with mapped movement, drop, rotation, hold, gravity,
+  power and pause controls.
+- Overdrive at full energy: a 10-second score ×2 multiplier shown in Telemetry.
+- Score multipliers for ghost-grid and Overdrive, last energy-gain reasons,
+  goal countdown/progress rows and a special-trigger log.
+
+### Changed
+
+- Help overlay documents gamepad controls.
+- Footer version updated to `v1.5`.
+
 ## v1.4 - 2026-11-29
 
 ### Added

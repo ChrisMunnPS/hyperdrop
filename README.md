@@ -64,6 +64,9 @@ Pick a mode on the start overlay or in the left panel:
 - **Boss Rush** — clears damage the core and charge shields; core pulses are
   absorbed by shields or inject junk lines. Defeating a core starts a tougher
   one.
+- **Sprint 40** — clear 40 lines to complete the run.
+- **Zen** — no game over; an overflow clears the well and the run continues.
+- **Score Attack** — a two-minute run with a countdown in Telemetry.
 
 ### Reactive synth audio-visuals
 
@@ -91,8 +94,10 @@ it is live. Audio never loads a file or network resource.
 - Fourteen achievements are stored locally, including new ones for EMP bursts,
   magnetic locks, core detonations, armor breaks, gravity flips, and boss
   purges. Existing local records are preserved.
-- Active buffs show remaining seconds, and every power button shows its energy
-  cost and affordability.
+- Active buffs show remaining seconds and score multipliers, and every power
+  button shows its energy cost and affordability. Telemetry reports the last
+  energy gain and why it happened, plus a short log of special triggers.
+  Reaching full energy engages a 10-second `OVERDRIVE` that doubles score.
 
 ### Replays and local data
 
@@ -120,6 +125,9 @@ it is live. Audio never loads a file or network resource.
 - Buttons expose `aria-keyshortcuts`, canvases describe their current state to
   screen readers, visible focus rings cover all controls, and `F1` or `?` opens
   an in-board help overlay that auto-pauses an active run.
+- A connected gamepad is detected automatically. It can move, drop, rotate,
+  hold, flip gravity, toggle low-G, deploy powers and pause without changing
+  keyboard or touch controls.
 
 ## Controls
 
@@ -138,6 +146,11 @@ it is live. Audio never loads a file or network resource.
 | `P` / `Esc` | Pause |
 | `R` | Restart |
 | `F1` / `?` | Open or close help |
+
+With a gamepad: left stick or D-pad moves, `A` hard-drops, `X` / `B` rotate,
+`Y` holds, `LB` flips gravity, `RB` toggles low-G, `LT` / `RT` deploy time
+dilation / row laser, `BACK` swaps pieces, `START` pauses, and `L3` deploys the
+ghost grid.
 
 On phones and tablets, a translucent floating **touch deck** appears at the
 bottom of the screen with movement, rotation, gravity, hold and ability buttons;
@@ -186,8 +199,9 @@ checks CSP freshness and real browser enforcement, runtime errors, footer
 metadata, touch-deck visibility, power-button wiring, settings persistence,
 clear-data flow, seeded runs, mode-specific records, run summaries, power
 timers, replay determinism, data import/export, clipboard sharing, daily
-streaks, expanded settings, colorblind palettes and help on desktop and touch
-variants. See `CHANGELOG.md` for release history.
+streaks, expanded settings, colorblind palettes, help, new modes, feedback and
+gamepad controls on desktop and touch variants. See `CHANGELOG.md` for release
+history.
 
 ## License
 
