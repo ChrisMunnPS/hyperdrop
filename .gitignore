@@ -1,0 +1,11 @@
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Logs and local tooling
+*.log
+node_modules/
+.idea/
