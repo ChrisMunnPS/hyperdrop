@@ -9,3 +9,7 @@ Thumbs.db
 *.log
 node_modules/
 .idea/
+
+# Python helper scripts
+__pycache__/
+*.pyc
