@@ -15,6 +15,8 @@ Checks:
     colorblind palettes and keyboard help
   - sprint/zen/score-attack modes, score multipliers, energy reasons,
     special-trigger logs and gamepad controls
+  - cached board/preview layers, particle recycling and corrupt-storage fuzz
+    inputs
 
 Requires Chromium in PATH, or set CHROMIUM=/path/to/browser.
 """
@@ -344,6 +346,61 @@ TEST_SCRIPT = """<script>
         window.__hdPad = null;
         t.pollGamepad();
 
+        t.render();
+        var cacheInfo = t.getRenderCacheInfo();
+        check('staticLayers', cacheInfo.boardWidth > 0
+          && cacheInfo.boardKey.length > 0
+          && cacheInfo.previewKeys.indexOf('nextCanvas') !== -1
+          && cacheInfo.previewKeys.indexOf('holdCanvas') !== -1);
+
+        t.resetGame();
+        var poolBefore = t.getParticlePoolSize();
+        t.spawnClearParticles(4);
+        t.updateParticles(2000);
+        check('particlePool', t.game.particles.length === 0
+          && t.getParticlePoolSize() >= poolBefore + 5);
+
+        var fuzzPieces = ['', '{', '[]', 'null', '{}', '{"scores":', '[', '"__proto__"',
+          'NaN', '1e309', '{"current":-9,"best":"x"}', '[null,{},"x",[]]', 'true',
+          '{"sfxVolume":9999,"palette":"__proto__"}'];
+        var fuzzState = 123456789;
+        function fuzzRandom() {
+          fuzzState = (fuzzState * 1103515245 + 12345) & 0x7fffffff;
+          return fuzzState / 0x80000000;
+        }
+        var fuzzOk = true, fuzzError = '';
+        for (var f = 0; f < 32; f += 1) {
+          var a = fuzzPieces[Math.floor(fuzzRandom() * fuzzPieces.length)];
+          var b = fuzzPieces[Math.floor(fuzzRandom() * fuzzPieces.length)];
+          var c = fuzzPieces[Math.floor(fuzzRandom() * fuzzPieces.length)];
+          var corrupt = a + b + c;
+          localStorage.setItem('neonstack.scores.v1', corrupt);
+          localStorage.setItem('hyperdrop.settings.v1', corrupt);
+          localStorage.setItem('hyperdrop.streak.v1', corrupt);
+          localStorage.setItem('hyperdrop.replay.v1', corrupt);
+          try {
+            t.loadScores();
+            t.loadSettings();
+            t.applySettings();
+            t.loadStreak();
+            t.updateStreakUI();
+            var parsed = null;
+            try { parsed = t.parseSafe(corrupt); } catch (err) { parsed = null; }
+            if (parsed !== null) {
+              t.sanitizeReplay(parsed);
+              t.importDataObject(parsed);
+            }
+          } catch (err) { fuzzOk = false; fuzzError = err && err.message ? err.message : String(err); }
+        }
+        if (fuzzError) log.push('FUZZ_ERROR:' + fuzzError);
+        check('storageFuzz', fuzzOk && Array.isArray(t.game.scores)
+          && t.game.scores.length <= 200
+          && t.settings.sfxVolume >= 0 && t.settings.sfxVolume <= 100
+          && ['default', 'deutan', 'protan', 'tritan'].indexOf(t.settings.palette) !== -1
+          && t.getStreak().current >= 0 && t.getStreak().best >= 0);
+        check('storageFuzzNoPollution', Object.prototype.polluted !== true
+          && ({}).polluted !== true);
+
         var clearBtn = document.getElementById('clearBtn');
         clearBtn.click();
         check('clearArmed', clearBtn.textContent === 'CONFIRM?');
@@ -440,7 +497,14 @@ def build_variant(source: bytes, touch: bool) -> bytes:
         b"SPRINT_LINES: SPRINT_LINES, SCORE_ATTACK_MS: SCORE_ATTACK_MS, "
         b"MODE_INFO: MODE_INFO, checkModeGoal: checkModeGoal, "
         b"gameTimeLeft: gameTimeLeft, addEnergy: addEnergy, pollGamepad: pollGamepad, "
-        b"scoreMultiplier: scoreMultiplier, "
+        b"scoreMultiplier: scoreMultiplier, loadSettings: loadSettings, applySettings: applySettings, "
+        b"loadStreak: loadStreak, loadScores: loadScores, parseSafe: parseSafe, "
+        b"sanitizeReplay: sanitizeReplay, updateStreakUI: updateStreakUI, "
+        b"spawnClearParticles: spawnClearParticles, updateParticles: updateParticles, "
+        b"getParticlePoolSize: function () { return particlePool.length; }, "
+        b"getRenderCacheInfo: function () { return { boardWidth: boardStaticLayer.width, "
+        b"boardKey: boardStaticKey, previewKeys: Object.keys(previewLayers) }; }, "
+        b"render: render, "
         b"exportDataObject: exportDataObject, importDataObject: importDataObject };\n"
     )
     variant = variant.replace(HOOK_NEEDLE, hook + HOOK_NEEDLE, 1)
@@ -460,6 +524,8 @@ def run_variant(browser: str, tmp: Path, source: bytes, touch: bool) -> None:
             "--no-sandbox",
             "--disable-gpu",
             "--disable-dev-shm-usage",
+            "--no-first-run",
+            "--user-data-dir=" + str(tmp / ("profile-" + name)),
             "--virtual-time-budget=3000",
             "--dump-dom",
             page.as_uri(),
@@ -495,7 +561,7 @@ def run_csp_variant(browser: str, tmp: Path, source: bytes, tamper: bool) -> Non
     page.write_bytes(data)
     ok = False
     ran = False
-    for attempt in range(2):
+    for attempt in range(3):
         result = subprocess.run(
             [
                 browser,
@@ -503,7 +569,11 @@ def run_csp_variant(browser: str, tmp: Path, source: bytes, tamper: bool) -> Non
                 "--no-sandbox",
                 "--disable-gpu",
                 "--disable-dev-shm-usage",
-                "--virtual-time-budget=3000",
+                "--no-first-run",
+                "--user-data-dir=" + str(tmp / ("profile-" + name + "-" + str(attempt))),
+                "--disable-background-timer-throttling",
+                "--disable-renderer-backgrounding",
+                "--virtual-time-budget=8000",
                 "--dump-dom",
                 page.as_uri(),
             ],

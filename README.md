@@ -77,6 +77,11 @@ HUD lighting layer and shakes the board. The audio context is created and
 unlocked on the first real click or key press, and a short start cue confirms
 it is live. Audio never loads a file or network resource.
 
+The board background, grid, walls and preview slots are drawn into cached
+offscreen canvases and refreshed only when their inputs change. Cosmetic
+particles are recycled through a bounded pool instead of being reallocated on
+every clear or burst.
+
 ### Records, seeds and achievements
 
 - High scores save automatically as `PILOT` — there is no callsign input, no
@@ -199,9 +204,13 @@ checks CSP freshness and real browser enforcement, runtime errors, footer
 metadata, touch-deck visibility, power-button wiring, settings persistence,
 clear-data flow, seeded runs, mode-specific records, run summaries, power
 timers, replay determinism, data import/export, clipboard sharing, daily
-streaks, expanded settings, colorblind palettes, help, new modes, feedback and
-gamepad controls on desktop and touch variants. See `CHANGELOG.md` for release
-history.
+streaks, expanded settings, colorblind palettes, help, new modes, feedback,
+gamepad controls, cached render layers, particle recycling and corrupt-storage
+fuzz inputs on desktop and touch variants.
+
+`.github/workflows/ci.yml` runs the same verification on pushes and pull
+requests, including the inline-script syntax check and the headless browser
+suite. See `CHANGELOG.md` for release history.
 
 ## License
 

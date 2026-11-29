@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SghV509QrHKq9kyt6g8taURQQJH/18te6h+FfNkj8jk='; style-src 'sha256-t/oyvCnngZ8DvAPerF5pfo9MGfTFHtHWPrCSXbCti2k='; img-src 'none'; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AQPLuQlgiF3sFhS+IO97YAXDTjkYa7W+CX2Vml3fV08='; style-src 'sha256-t/oyvCnngZ8DvAPerF5pfo9MGfTFHtHWPrCSXbCti2k='; img-src 'none'; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Hyperdrop — a futuristic gravity-bending block game. No music, no network, no tracking.">
@@ -851,7 +851,7 @@
   <div class="sr-only" id="srStatus" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-  <footer><span class="shield">◈</span> HYPERDROP v1.5 &nbsp;·&nbsp; NO MUSIC &nbsp;·&nbsp; REACTIVE SFX &nbsp;·&nbsp; NO NETWORK &nbsp;·&nbsp; LOCAL RECORDS ONLY<br><a href="https://github.com/chrismunnps/hyperdrop" rel="noopener noreferrer">https://github.com/chrismunnps/hyperdrop</a></footer>
+  <footer><span class="shield">◈</span> HYPERDROP v1.6 &nbsp;·&nbsp; NO MUSIC &nbsp;·&nbsp; REACTIVE SFX &nbsp;·&nbsp; NO NETWORK &nbsp;·&nbsp; LOCAL RECORDS ONLY<br><a href="https://github.com/chrismunnps/hyperdrop" rel="noopener noreferrer">https://github.com/chrismunnps/hyperdrop</a></footer>
 </main>
 <script>
 (function () {
@@ -1379,7 +1379,7 @@
     mode: 'classic', wave: 1, bossHp: 100, bossMax: 100, shield: 0,
     bossDefeats: 0, sabotagePieces: 0, bossPieces: 0,
     gravityDir: 1, tilt: 0, lowG: false, geometry: 'rect', wallShift: 0,
-    lastGeometryName: '',
+    wallVersion: 0, lastGeometryName: '',
     slowUntil: 0, ghostUntil: 0, widenUntil: 0, boostUntil: 0,
     energyGain: 0, energyReason: 'Clear lines to charge Overdrive.',
     specialLog: [],
@@ -1837,6 +1837,7 @@
       for (y = 3; y <= 14; y++) { walls[y][4] = true; walls[y][5] = true; }
     }
     game.walls = walls;
+    game.wallVersion += 1;
   }
   function wallsHitPiece(piece, px, py) {
     var m = piece.matrix, y, x, bx, by;
@@ -2727,7 +2728,8 @@
     game.clearRows = []; game.clearTimer = 0;
     game.settling = false; game.settleAcc = 0; game.settleMoved = false;
     game.settleSpawnAfter = false; game.settleSteps = 0;
-    game.particles = []; game.shake = 0; game.flash = 0;
+    recycleAllParticles();
+    game.shake = 0; game.flash = 0;
     game.history = null; game.nextSpecialAt = 6;
     game.stats = {
       maxCombo: 0, tetrisCount: 0, cascadeClears: 0,
@@ -2840,7 +2842,7 @@
     game.board = emptyBoard();
     game.active = null;
     game.holdUsed = false;
-    game.particles = [];
+    recycleAllParticles();
     game.gravityAcc = 0;
     game.lockTimer = 0;
     game.lockResets = 0;
@@ -2952,7 +2954,10 @@
       p.y += p.vy * step;
       p.vy += 0.055 * step;
       p.life -= dt;
-      if (p.life <= 0) game.particles.splice(i, 1);
+      if (p.life <= 0) {
+        game.particles.splice(i, 1);
+        recycleParticle(p);
+      }
     }
     game.flash = Math.max(0, game.flash - dt / 320);
     game.shake = Math.max(0, game.shake - dt * 0.02);
@@ -3065,6 +3070,11 @@
      Canvas rendering
      =========================================================== */
   var cellSize = 20, offsetX = 0, offsetY = 0;
+  var boardStaticLayer = document.createElement('canvas');
+  var boardStaticCtx = boardStaticLayer.getContext('2d');
+  var boardStaticKey = '';
+  var previewLayers = Object.create(null);
+  var particlePool = [];
   function ensureCanvas(canvas, cssW, cssH) {
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var w = Math.max(1, Math.round(cssW * dpr));
@@ -3093,6 +3103,63 @@
     ctx.lineTo(x, y + radius);
     ctx.quadraticCurveTo(x, y, x + radius, y);
     ctx.closePath();
+  }
+  function drawBoardStaticLayer(wrapW, wrapH, dpr) {
+    var key = [wrapW.toFixed(1), wrapH.toFixed(1), dpr,
+               cellSize.toFixed(3), offsetX.toFixed(2), offsetY.toFixed(2),
+               game.wallVersion].join('|');
+    if (key === boardStaticKey) return;
+    boardStaticKey = key;
+    var pw = Math.max(1, Math.round(wrapW * dpr));
+    var ph = Math.max(1, Math.round(wrapH * dpr));
+    if (boardStaticLayer.width !== pw || boardStaticLayer.height !== ph) {
+      boardStaticLayer.width = pw;
+      boardStaticLayer.height = ph;
+    }
+    var ctx = boardStaticCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, wrapW, wrapH);
+    ctx.fillStyle = '#03050f';
+    ctx.fillRect(0, 0, wrapW, wrapH);
+    var bg = ctx.createLinearGradient(0, 0, 0, wrapH);
+    bg.addColorStop(0, 'rgba(24,18,60,.45)');
+    bg.addColorStop(1, 'rgba(4,10,30,.2)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, wrapW, wrapH);
+
+    var gx, gy;
+    ctx.lineWidth = 1;
+    for (gx = 0; gx <= COLS; gx++) {
+      ctx.strokeStyle = 'rgba(90,150,230,.075)';
+      ctx.beginPath();
+      ctx.moveTo(offsetX + gx * cellSize, offsetY);
+      ctx.lineTo(offsetX + gx * cellSize, offsetY + ROWS * cellSize);
+      ctx.stroke();
+    }
+    for (gy = 0; gy <= ROWS; gy++) {
+      ctx.strokeStyle = gy % 5 === 0 ? 'rgba(90,150,230,.13)' : 'rgba(90,150,230,.065)';
+      ctx.beginPath();
+      ctx.moveTo(offsetX, offsetY + gy * cellSize);
+      ctx.lineTo(offsetX + COLS * cellSize, offsetY + gy * cellSize);
+      ctx.stroke();
+    }
+
+    if (!game.walls.length) return;
+    for (gy = 0; gy < ROWS; gy++) {
+      for (gx = 0; gx < COLS; gx++) {
+        if (!game.walls[gy][gx]) continue;
+        var wx = offsetX + gx * cellSize, wy = offsetY + gy * cellSize;
+        ctx.fillStyle = 'rgba(255,84,112,.16)';
+        ctx.fillRect(wx, wy, cellSize, cellSize);
+        ctx.strokeStyle = 'rgba(255,84,112,.5)';
+        ctx.beginPath();
+        ctx.moveTo(wx + 2, wy + 2);
+        ctx.lineTo(wx + cellSize - 2, wy + cellSize - 2);
+        ctx.moveTo(wx + cellSize - 2, wy + 2);
+        ctx.lineTo(wx + 2, wy + cellSize - 2);
+        ctx.stroke();
+      }
+    }
   }
   var SPECIAL_GLYPH = { emp: '◎', magnet: '∪', core: '◈', armor: '▣' };
   var SPECIAL_COLOR = { emp: '#22e8ff', magnet: '#ff3ea5', core: '#ff5470', armor: '#ffc857' };
@@ -3148,34 +3215,47 @@
     while (guard++ < ROWS && canPlace(a.matrix, a.x, y + game.gravityDir)) y += game.gravityDir;
     return y;
   }
+  function acquireParticle() {
+    var p = particlePool.pop();
+    if (!p) p = { x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, color: '' };
+    else { p.x = 0; p.y = 0; p.vx = 0; p.vy = 0; p.life = 0; p.max = 0; p.size = 0; p.color = ''; }
+    return p;
+  }
+  function recycleParticle(p) {
+    if (particlePool.length < 600) particlePool.push(p);
+  }
+  function recycleAllParticles() {
+    while (game.particles.length) recycleParticle(game.particles.pop());
+  }
   function spawnClearParticles(row) {
-    var i;
+    var i, p;
     if (game.particles.length > 420) return;
     for (i = 0; i < 5; i++) {
-      game.particles.push({
-        x: offsetX + Math.random() * COLS * cellSize,
-        y: offsetY + (row + Math.random()) * cellSize,
-        vx: (Math.random() - 0.5) * 0.9,
-        vy: -0.4 - Math.random() * 1.3,
-        life: 380 + Math.random() * 360,
-        max: 760,
-        size: 1.5 + Math.random() * 2.5,
-        color: Math.random() < 0.5 ? '#22e8ff' : '#ff3ea5'
-      });
+      p = acquireParticle();
+      p.x = offsetX + Math.random() * COLS * cellSize;
+      p.y = offsetY + (row + Math.random()) * cellSize;
+      p.vx = (Math.random() - 0.5) * 0.9;
+      p.vy = -0.4 - Math.random() * 1.3;
+      p.life = 380 + Math.random() * 360;
+      p.max = 760;
+      p.size = 1.5 + Math.random() * 2.5;
+      p.color = Math.random() < 0.5 ? '#22e8ff' : '#ff3ea5';
+      game.particles.push(p);
     }
   }
   function burstAt(x, y, color, amount) {
-    var i, n = Math.min(amount || 30, 500 - game.particles.length);
+    var i, p, n = Math.min(amount || 30, 500 - game.particles.length);
     for (i = 0; i < n; i++) {
-      game.particles.push({
-        x: x, y: y,
-        vx: (Math.random() - 0.5) * 2.4,
-        vy: (Math.random() - 0.5) * 2.4,
-        life: 300 + Math.random() * 480,
-        max: 780,
-        size: 1.5 + Math.random() * 3,
-        color: color
-      });
+      p = acquireParticle();
+      p.x = x;
+      p.y = y;
+      p.vx = (Math.random() - 0.5) * 2.4;
+      p.vy = (Math.random() - 0.5) * 2.4;
+      p.life = 300 + Math.random() * 480;
+      p.max = 780;
+      p.size = 1.5 + Math.random() * 3;
+      p.color = color;
+      game.particles.push(p);
     }
   }
 
@@ -3187,18 +3267,13 @@
     offsetX = (wrapW - cellSize * COLS) / 2;
     offsetY = (wrapH - cellSize * ROWS) / 2;
 
-    ctx.fillStyle = '#03050f';
-    ctx.fillRect(0, 0, wrapW, wrapH);
-    var bg = ctx.createLinearGradient(0, 0, 0, wrapH);
-    bg.addColorStop(0, 'rgba(24,18,60,.45)');
-    bg.addColorStop(1, 'rgba(4,10,30,.2)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, wrapW, wrapH);
-
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    drawBoardStaticLayer(wrapW, wrapH, dpr);
     ctx.save();
     if (game.shake > 0 && !motionReduced()) {
       ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
     }
+    ctx.drawImage(boardStaticLayer, 0, 0, wrapW, wrapH);
 
     // Low-gravity zone highlight.
     if (game.lowG) {
@@ -3210,42 +3285,7 @@
       ctx.setLineDash([]);
     }
 
-    // Grid.
-    var gx, gy;
-    ctx.lineWidth = 1;
-    for (gx = 0; gx <= COLS; gx++) {
-      ctx.strokeStyle = 'rgba(90,150,230,.075)';
-      ctx.beginPath();
-      ctx.moveTo(offsetX + gx * cellSize, offsetY);
-      ctx.lineTo(offsetX + gx * cellSize, offsetY + ROWS * cellSize);
-      ctx.stroke();
-    }
-    for (gy = 0; gy <= ROWS; gy++) {
-      ctx.strokeStyle = gy % 5 === 0 ? 'rgba(90,150,230,.13)' : 'rgba(90,150,230,.065)';
-      ctx.beginPath();
-      ctx.moveTo(offsetX, offsetY + gy * cellSize);
-      ctx.lineTo(offsetX + COLS * cellSize, offsetY + gy * cellSize);
-      ctx.stroke();
-    }
-
-    // Walls / shifting geometry.
-    for (gy = 0; gy < ROWS; gy++) {
-      for (gx = 0; gx < COLS; gx++) {
-        if (!game.walls[gy][gx]) continue;
-        var wx = offsetX + gx * cellSize, wy = offsetY + gy * cellSize;
-        ctx.fillStyle = 'rgba(255,84,112,.16)';
-        ctx.fillRect(wx, wy, cellSize, cellSize);
-        ctx.strokeStyle = 'rgba(255,84,112,.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(wx + 2, wy + 2);
-        ctx.lineTo(wx + cellSize - 2, wy + cellSize - 2);
-        ctx.moveTo(wx + cellSize - 2, wy + 2);
-        ctx.lineTo(wx + 2, wy + cellSize - 2);
-        ctx.stroke();
-      }
-    }
-
+    var gy;
     // Danger line near the spawning edge.
     var edgeRows = game.gravityDir === 1 ? [0, 1, 2, 3] : [ROWS - 4, ROWS - 3, ROWS - 2, ROWS - 1];
     var danger = edgeRows.some(function (r) {
@@ -3366,6 +3406,39 @@
     for (i = 0; i < game.queue.length && list.length < 3; i++) list.push(game.queue[i]);
     return list;
   }
+  function drawPreviewLayer(canvas, w, h, dpr, slots) {
+    var id = canvas.id || 'preview';
+    var layer = previewLayers[id];
+    if (!layer) {
+      var surface = document.createElement('canvas');
+      layer = { canvas: surface, ctx: surface.getContext('2d'), key: '' };
+      previewLayers[id] = layer;
+    }
+    var key = [w.toFixed(1), h.toFixed(1), dpr, slots].join('|');
+    if (key === layer.key) return layer.canvas;
+    layer.key = key;
+    var pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
+    if (layer.canvas.width !== pw || layer.canvas.height !== ph) {
+      layer.canvas.width = pw;
+      layer.canvas.height = ph;
+    }
+    var ctx = layer.ctx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(9,14,34,.42)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(90,150,230,.12)';
+    ctx.lineWidth = 1;
+    var i, y;
+    for (i = 1; i < slots; i++) {
+      y = Math.round(h * i / slots) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    return layer.canvas;
+  }
   function drawPreview(canvas, types, isHold) {
     var w = canvas.clientWidth, h = canvas.clientHeight;
     if (w < 2 || h < 2) return;
@@ -3373,6 +3446,8 @@
     var size = Math.min(18, (w - 12) / 4, isHold ? h / 2.6 : h / 3.4);
     var slots = isHold ? 1 : 3;
     var slotH = h / slots;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    ctx.drawImage(drawPreviewLayer(canvas, w, h, dpr, slots), 0, 0, w, h);
     if (!types.length) {
       ctx.fillStyle = 'rgba(127,141,184,.35)';
       ctx.font = '10px ui-monospace, monospace';

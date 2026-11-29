@@ -4,6 +4,22 @@ All notable changes to Hyperdrop are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 semantic versioning where practical.
 
+## v1.6 - 2026-11-29
+
+### Added
+
+- GitHub Actions CI workflow covering syntax, CSP freshness, the headless
+  smoke suite and whitespace checks.
+- Deterministic corrupt-storage fuzz inputs for scores, settings, streaks and
+  replays, including prototype-pollution attempts.
+
+### Changed
+
+- Board background, grid, walls and preview slots render from cached offscreen
+  canvas layers, refreshed only when their inputs change.
+- Cosmetic particles are allocated from a bounded reusable pool.
+- Footer version updated to `v1.6`.
+
 ## v1.5 - 2026-11-29
 
 ### Added
