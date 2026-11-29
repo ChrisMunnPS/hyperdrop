@@ -6,41 +6,23 @@ on:
     tags: ['v*']
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Chromium
         id: setup-chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
         with:
           chrome-version: stable
 
-      - name: Extract inline script
-        run: |
-          python3 - <<'PY'
-          import pathlib, re
-          source = pathlib.Path('index.html').read_text()
-          script = re.search(r'<script>(.*?)</script>', source, re.S).group(1)
-          pathlib.Path('hyperdrop-inline.js').write_text(script)
-          PY
-
-      - name: Check inline script syntax
-        run: node --check hyperdrop-inline.js
-
-      - name: Verify CSP hashes
-        run: bin/update-csp --check
-
-      - name: Compile smoke harness
-        run: python3 -m py_compile bin/smoke
-
-      - name: Run headless smoke suite
+      - name: Verify game
         env:
           CHROMIUM: ${{ steps.setup-chrome.outputs.chrome-path }}
-        run: bin/smoke
-
-      - name: Check whitespace
-        run: git diff --check
+        run: bin/check
