@@ -11,6 +11,8 @@ Checks:
     run summaries and power timers
   - fixed-timestep replay determinism, replay loading, data export/import,
     and real CSP enforcement in the browser
+  - seed/result copying, daily streaks, expanded accessibility settings,
+    colorblind palettes and keyboard help
 
 Requires Chromium in PATH, or set CHROMIUM=/path/to/browser.
 """
@@ -34,6 +36,18 @@ FIRST_SCRIPT = b"<script>\n(function () {"
 BOOTSTRAP = """<script>
 window.__hdErrors = [];
 window.addEventListener('error', function (e) { window.__hdErrors.push(e.message); });
+window.__hdCopied = [];
+try {
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: function (text) {
+        window.__hdCopied.push(String(text));
+        return Promise.resolve();
+      }
+    }
+  });
+} catch (err) {}
 %s</script>
 """
 
@@ -64,7 +78,9 @@ TEST_SCRIPT = """<script>
         var required = ['srStatus', 'hcBtn', 'clearBtn', 'seedInput', 'dailyBtn', 'seedValue',
           'overlaySummary', 'replayStatus', 'replayCount', 'saveReplayBtn', 'loadReplayBtn',
           'playReplayBtn', 'verifyReplayBtn', 'exportDataBtn', 'importDataBtn',
-          'replayFile', 'dataFile'];
+          'replayFile', 'dataFile', 'helpBtn', 'helpOverlay', 'helpCloseBtn',
+          'copySeedBtn', 'shareBtn', 'hapticsBtn', 'motionBtn', 'paletteBtn',
+          'volumeInput', 'volumeValue', 'streakValue'];
         check('newElements', required.filter(function (id) { return !document.getElementById(id); }).length === 0);
         var sr = document.getElementById('srStatus');
         check('srLive', !!sr && sr.getAttribute('aria-live') === 'polite');
@@ -77,7 +93,60 @@ TEST_SCRIPT = """<script>
         var savedSettings = null;
         try { savedSettings = JSON.parse(localStorage.getItem('hyperdrop.settings.v1')); } catch (err) {}
         check('settingsSaved', !!savedSettings && savedSettings.highContrast === false
-          && savedSettings.sfx === true && savedSettings.haptics === true);
+          && savedSettings.sfx === true && savedSettings.haptics === true
+          && savedSettings.sfxVolume === 70 && savedSettings.reduceMotion === false
+          && savedSettings.palette === 'default');
+
+        var hapticsBtn = document.getElementById('hapticsBtn');
+        hapticsBtn.click();
+        check('hapticsOff', t.settings.haptics === false
+          && hapticsBtn.getAttribute('aria-pressed') === 'false'
+          && document.getElementById('hapticsState').textContent === 'OFF');
+        hapticsBtn.click();
+        check('hapticsOn', t.settings.haptics === true
+          && hapticsBtn.getAttribute('aria-pressed') === 'true'
+          && document.getElementById('hapticsState').textContent === 'ON');
+
+        var volumeInput = document.getElementById('volumeInput');
+        volumeInput.value = '40';
+        volumeInput.dispatchEvent(new Event('input', { bubbles: true }));
+        check('volumeSetting', t.settings.sfxVolume === 40
+          && document.getElementById('volumeValue').textContent === '40%');
+        volumeInput.value = '70';
+        volumeInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+        var defaultZ = t.cellColor('Z');
+        var paletteBtn = document.getElementById('paletteBtn');
+        paletteBtn.click();
+        check('paletteChanged', t.settings.palette === 'deutan'
+          && document.getElementById('paletteState').textContent === 'DEUTAN'
+          && t.cellColor('Z') !== defaultZ);
+        paletteBtn.click(); paletteBtn.click(); paletteBtn.click();
+        check('paletteRestored', t.settings.palette === 'default'
+          && t.cellColor('Z') === defaultZ);
+
+        var motionBtn = document.getElementById('motionBtn');
+        motionBtn.click();
+        check('motionReduced', document.documentElement.classList.contains('reduced-motion')
+          && motionBtn.getAttribute('aria-pressed') === 'true'
+          && document.getElementById('motionState').textContent === 'ON');
+        motionBtn.click();
+        check('motionFull', !document.documentElement.classList.contains('reduced-motion')
+          && document.getElementById('motionState').textContent === 'OFF');
+
+        var helpOverlay = document.getElementById('helpOverlay');
+        document.getElementById('helpBtn').click();
+        check('helpOpen', !helpOverlay.hidden
+          && document.activeElement === document.getElementById('helpCloseBtn'));
+        document.getElementById('helpCloseBtn').click();
+        check('helpClosed', helpOverlay.hidden);
+
+        var shortcutButtons = document.querySelectorAll('.power[data-power], .lab-btn, #pauseBtn, #helpBtn');
+        var shortcuts = true;
+        Array.prototype.forEach.call(shortcutButtons, function (btn) {
+          if (!btn.getAttribute('aria-keyshortcuts')) shortcuts = false;
+        });
+        check('keyShortcuts', shortcuts);
 
         document.getElementById('primaryBtn').click();
         t.game.energy = 100;
@@ -157,6 +226,15 @@ TEST_SCRIPT = """<script>
         check('summaryShown', !!summary && !summary.hidden
           && /TEST123/.test(summary.textContent) && /MODE/.test(summary.textContent));
 
+        document.getElementById('copySeedBtn').click();
+        check('copySeed', window.__hdCopied.indexOf('TEST123') !== -1);
+        var shareText = t.buildShareText();
+        check('shareText', /TEST123/.test(shareText) && /SURVIVAL/.test(shareText)
+          && /1,234/.test(shareText));
+        check('shareVisible', !document.getElementById('shareBtn').hidden);
+        document.getElementById('shareBtn').click();
+        check('shareCopy', window.__hdCopied.indexOf(shareText) !== -1);
+
         document.getElementById('seedInput').value = 'REPLAY1';
         t.resetGame();
         t.hardDrop(); t.logReplay('hardDrop');
@@ -180,16 +258,33 @@ TEST_SCRIPT = """<script>
           && document.documentElement.classList.contains('hc')
           && t.scoresForMode('survival').some(function (entry) { return entry.score === 1234; }));
 
+        localStorage.setItem('hyperdrop.streak.v1', JSON.stringify({
+          current: 4, best: 4, lastDay: t.shiftedDailyLabel(-1).slice(2)
+        }));
+        t.loadStreak();
+        document.getElementById('dailyBtn').click();
+        t.resetGame();
+        t.game.score = 50;
+        t.gameOver();
+        check('dailyStreak', t.getStreak().current === 5 && t.getStreak().best === 5
+          && t.getStreak().lastDay === document.getElementById('seedInput').value.slice(2)
+          && /DAILY STREAK/.test(document.getElementById('overlaySummary').textContent));
+        t.recordDailyRun();
+        check('streakOncePerDay', t.getStreak().current === 5);
+
         var clearBtn = document.getElementById('clearBtn');
         clearBtn.click();
         check('clearArmed', clearBtn.textContent === 'CONFIRM?');
         clearBtn.click();
         check('clearData', t.scoresForMode('survival').length === 0
           && !document.documentElement.classList.contains('hc')
+          && !document.documentElement.classList.contains('reduced-motion')
+          && t.getStreak().current === 0
           && !document.getElementById('scoreEmpty').hidden);
         try {
           check('storageCleared', !localStorage.getItem('neonstack.scores.v1')
-            && !localStorage.getItem('hyperdrop.settings.v1'));
+            && !localStorage.getItem('hyperdrop.settings.v1')
+            && !localStorage.getItem('hyperdrop.streak.v1'));
         } catch (err) { check('storageCleared', false); }
       }
     } catch (err) {
@@ -266,6 +361,10 @@ def build_variant(source: bytes, touch: bool) -> bytes:
         b"logReplay: logReplay, buildReplay: buildReplay, startPlayback: startPlayback, "
         b"stepGame: stepGame, TICK_MS: TICK_MS, loadReplayObject: loadReplayObject, "
         b"hardDrop: hardDrop, rotate: rotate, "
+        b"cellColor: cellColor, buildShareText: buildShareText, copyText: copyText, "
+        b"openHelp: openHelp, closeHelp: closeHelp, loadStreak: loadStreak, "
+        b"getStreak: function () { return streak; }, shiftedDailyLabel: shiftedDailyLabel, "
+        b"recordDailyRun: recordDailyRun, "
         b"exportDataObject: exportDataObject, importDataObject: importDataObject };\n"
     )
     variant = variant.replace(HOOK_NEEDLE, hook + HOOK_NEEDLE, 1)

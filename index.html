@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SGrUn670AtjkZfopZ1X3mcDhkN82K95S+svytd5A6ss='; style-src 'sha256-61tRGgTB7/poKsUKzYj6fZSxJw7hXT2TJIaCMLUhRKM='; img-src 'none'; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SicaAPE81oWK7svryhNELzefTQYH/UoMQYmwjq4Nc90='; style-src 'sha256-t/oyvCnngZ8DvAPerF5pfo9MGfTFHtHWPrCSXbCti2k='; img-src 'none'; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Hyperdrop — a futuristic gravity-bending block game. No music, no network, no tracking.">
@@ -25,6 +25,7 @@
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   .sr-only {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -487,6 +488,42 @@
   .summary-row span:last-child { color: var(--text); text-align: right; }
   .replay-actions { grid-template-columns: 1fr 1fr; }
   .replay-actions .power { min-height: 30px; font-size: 10px; }
+  .setting-row {
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+    gap: 8px; margin-top: 12px;
+    color: var(--muted); font-size: 9px; letter-spacing: .12em;
+  }
+  .setting-row input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  .setting-row output { color: var(--lime); font-weight: 700; }
+
+  /* ---- Help overlay ---- */
+  .help-overlay {
+    position: absolute; inset: 0; z-index: 6;
+    display: flex; align-items: center; justify-content: center;
+    padding: 14px;
+    background: rgba(4, 6, 18, .92);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .help-card {
+    width: 100%; max-width: 380px; max-height: 100%; overflow: auto;
+    padding: 16px;
+    background: linear-gradient(160deg, rgba(20, 28, 66, .97), rgba(6, 9, 24, .98));
+    border: 1px solid rgba(34, 232, 255, .4);
+    box-shadow: 0 0 36px rgba(34, 232, 255, .16);
+    clip-path: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  }
+  .help-card h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: .12em; color: #fff; }
+  .help-grid {
+    display: grid; grid-template-columns: auto 1fr; gap: 5px 10px;
+    margin-bottom: 14px; font-size: 10px; color: var(--muted);
+  }
+  .help-grid kbd {
+    color: var(--cyan);
+    background: rgba(34, 232, 255, .07);
+    border: 1px solid rgba(34, 232, 255, .25);
+    border-radius: 3px; padding: 1px 5px; font: inherit; white-space: nowrap;
+  }
 
   html.hc {
     --bg: #000; --panel: #000; --line: #fff; --text: #fff; --muted: #d7e3ff;
@@ -498,17 +535,20 @@
     background: none; color: var(--text);
     -webkit-text-fill-color: currentColor; filter: none;
   }
-  html.hc .panel, html.hc .board-wrap, html.hc .overlay-card, html.hc .icon-btn,
-  html.hc .touch-controls, html.hc .touch-btn, html.hc .power, html.hc .meter,
-  html.hc .status-chip, html.hc .toast, html.hc .mode-btn, html.hc .ghost-btn,
-  html.hc .primary-btn, html.hc .preview-frame, html.hc .overlay-summary {
+  html.hc .panel, html.hc .board-wrap, html.hc .overlay-card, html.hc .help-card,
+  html.hc .icon-btn, html.hc .touch-controls, html.hc .touch-btn, html.hc .power,
+  html.hc .meter, html.hc .status-chip, html.hc .toast, html.hc .mode-btn,
+  html.hc .ghost-btn, html.hc .primary-btn, html.hc .preview-frame,
+  html.hc .overlay-summary {
     background: #000; box-shadow: none;
   }
   html.hc .panel, html.hc .board-wrap, html.hc .icon-btn, html.hc .touch-controls,
   html.hc .touch-btn, html.hc .power, html.hc .status-chip, html.hc .seed-input,
-  html.hc .overlay-summary { border-color: #fff; }
-  html.hc .touch-controls { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html.hc .overlay-summary, html.hc .help-card { border-color: #fff; }
+  html.hc .touch-controls, html.hc .help-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html.hc .help-overlay { background: #000; }
   html.hc .meter-fill { background: var(--cyan); box-shadow: none; }
+  html.hc .setting-row input[type="range"] { accent-color: #fff; }
   html.hc .power:disabled, html.hc .touch-controls .power:disabled { opacity: .7; }
   html.hc .panel h2::after { background: #fff; }
   html.hc .score-list li { border-bottom-color: rgba(255, 255, 255, .4); }
@@ -547,6 +587,15 @@
     .horizon-grid, .orb, .toast { animation: none !important; }
     * { transition-duration: .01ms !important; }
   }
+  html.reduced-motion .horizon-grid,
+  html.reduced-motion .orb,
+  html.reduced-motion .toast { animation: none !important; }
+  html.reduced-motion *,
+  html.reduced-motion *::before,
+  html.reduced-motion *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
 </style>
 </head>
 <body>
@@ -566,7 +615,8 @@
     <div class="header-actions">
       <button class="icon-btn" id="sfxBtn" type="button" aria-pressed="true" aria-label="Toggle reactive sound effects">SFX ON</button>
       <button class="icon-btn" id="hcBtn" type="button" aria-pressed="false" aria-label="Toggle high contrast">HC OFF</button>
-      <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause or resume game">PAUSE</button>
+      <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause or resume game" aria-keyshortcuts="P">PAUSE</button>
+      <button class="icon-btn" id="helpBtn" type="button" aria-label="Open help and controls" aria-keyshortcuts="F1">HELP</button>
       <button class="icon-btn danger-btn" id="clearBtn" type="button" aria-label="Clear local records and settings">CLEAR</button>
     </div>
   </header>
@@ -656,13 +706,38 @@
               <label class="seed-label" for="seedInput">RUN SEED</label>
               <input class="seed-input" id="seedInput" type="text" maxlength="18" autocomplete="off" spellcheck="false" placeholder="RANDOM">
               <button class="ghost-btn seed-btn" id="dailyBtn" type="button">DAILY</button>
+              <button class="ghost-btn seed-btn" id="copySeedBtn" type="button" aria-label="Copy the current run seed">COPY</button>
             </div>
             <div class="overlay-summary" id="overlaySummary" hidden></div>
             <div class="overlay-score" id="overlayScore" hidden><strong id="overlayScoreValue">0</strong><span id="overlayScoreCaption">FINAL SCORE</span></div>
             <div class="overlay-actions">
               <button class="primary-btn" id="primaryBtn" type="button">INITIALIZE</button>
               <button class="ghost-btn" id="secondaryBtn" type="button" hidden>RESTART</button>
+              <button class="ghost-btn" id="shareBtn" type="button" hidden aria-label="Copy a text summary of this result">SHARE RESULT</button>
             </div>
+          </div>
+        </div>
+
+        <div class="help-overlay" id="helpOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+          <div class="help-card">
+            <p class="overlay-kicker">OPERATOR MANUAL</p>
+            <h2 id="helpTitle">HELP / CONTROLS</h2>
+            <div class="help-grid">
+              <kbd>← → / A D</kbd><span>Move with DAS/ARR</span>
+              <kbd>↓ / S</kbd><span>Soft drop</span>
+              <kbd>↑ / W / X</kbd><span>Rotate clockwise</span>
+              <kbd>Q</kbd><span>Rotate counter-clockwise</span>
+              <kbd>SPACE</kbd><span>Hard drop</span>
+              <kbd>C / SHIFT</kbd><span>Hold piece</span>
+              <kbd>G</kbd><span>Flip gravity</span>
+              <kbd>Z / V / K</kbd><span>Tilt left / right / level</span>
+              <kbd>L</kbd><span>Low-gravity zone</span>
+              <kbd>1 – 4</kbd><span>Deploy power</span>
+              <kbd>P / ESC</kbd><span>Pause or resume</span>
+              <kbd>R</kbd><span>Restart run</span>
+              <kbd>F1 / ?</kbd><span>Open or close this help</span>
+            </div>
+            <button class="primary-btn" id="helpCloseBtn" type="button" aria-label="Close help">CLOSE</button>
           </div>
         </div>
       </section>
@@ -688,6 +763,7 @@
         <span class="combo" id="comboBadge" hidden>COMBO ×1</span>
         <div class="system-line"><span>MODE</span><strong id="modeValue">CLASSIC</strong></div>
         <div class="system-line"><span>SEED</span><strong id="seedValue">RANDOM</strong></div>
+        <div class="system-line"><span>DAILY STREAK</span><strong id="streakValue">0 · BEST 0</strong></div>
         <div class="system-line danger" id="bossRow" hidden><span>BOSS</span><strong id="bossHp">100%</strong></div>
         <div class="system-line shield" id="shieldRow" hidden><span>SHIELD</span><strong id="shieldValue">0%</strong></div>
       </section>
@@ -695,17 +771,31 @@
       <section class="panel">
         <h2>Gravity Lab</h2>
         <div class="powers">
-          <button class="power lab-btn" type="button" id="flipBtn"><span class="key">G</span><span id="gravityLabel">GRAVITY: DOWN</span><span class="count">FLIP</span></button>
-          <button class="power lab-btn" type="button" id="tiltLeftBtn"><span class="key">Z</span><span>TILT LEFT</span><span class="count" id="tiltLeftState">·</span></button>
-          <button class="power lab-btn" type="button" id="tiltRightBtn"><span class="key">V</span><span>TILT RIGHT</span><span class="count" id="tiltRightState">·</span></button>
-          <button class="power lab-btn active" type="button" id="tiltFlatBtn"><span class="key">K</span><span>LEVEL WELL</span><span class="count" id="tiltFlatState">●</span></button>
-          <button class="power lab-btn" type="button" id="lowBtn"><span class="key">L</span><span>LOW-G ZONE</span><span class="count" id="lowState">OFF</span></button>
+          <button class="power lab-btn" type="button" id="flipBtn" aria-keyshortcuts="G"><span class="key">G</span><span id="gravityLabel">GRAVITY: DOWN</span><span class="count">FLIP</span></button>
+          <button class="power lab-btn" type="button" id="tiltLeftBtn" aria-keyshortcuts="Z"><span class="key">Z</span><span>TILT LEFT</span><span class="count" id="tiltLeftState">·</span></button>
+          <button class="power lab-btn" type="button" id="tiltRightBtn" aria-keyshortcuts="V"><span class="key">V</span><span>TILT RIGHT</span><span class="count" id="tiltRightState">·</span></button>
+          <button class="power lab-btn active" type="button" id="tiltFlatBtn" aria-keyshortcuts="K"><span class="key">K</span><span>LEVEL WELL</span><span class="count" id="tiltFlatState">●</span></button>
+          <button class="power lab-btn" type="button" id="lowBtn" aria-keyshortcuts="L"><span class="key">L</span><span>LOW-G ZONE</span><span class="count" id="lowState">OFF</span></button>
         </div>
       </section>
 
       <section class="panel">
         <h2>System Feed</h2>
         <p class="hint" id="systemMessage">Well online. Choose a mode.</p>
+      </section>
+
+      <section class="panel" id="settingsPanel">
+        <h2>Accessibility</h2>
+        <div class="powers">
+          <button class="power" type="button" id="hapticsBtn" aria-pressed="true" aria-label="Toggle vibration feedback"><span class="key">◉</span><span>HAPTICS</span><span class="count" id="hapticsState">ON</span></button>
+          <button class="power" type="button" id="motionBtn" aria-pressed="false" aria-label="Toggle reduced motion"><span class="key">◇</span><span>REDUCE MOTION</span><span class="count" id="motionState">OFF</span></button>
+          <button class="power" type="button" id="paletteBtn" aria-label="Cycle colorblind palette"><span class="key">▦</span><span>PALETTE</span><span class="count" id="paletteState">DEFAULT</span></button>
+        </div>
+        <div class="setting-row">
+          <label for="volumeInput">SFX VOLUME</label>
+          <input id="volumeInput" type="range" min="0" max="100" step="10" value="70">
+          <output id="volumeValue" for="volumeInput">70%</output>
+        </div>
       </section>
 
       <section class="panel" id="replayPanel">
@@ -748,7 +838,7 @@
   <div class="sr-only" id="srStatus" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-  <footer><span class="shield">◈</span> HYPERDROP v1.3 &nbsp;·&nbsp; NO MUSIC &nbsp;·&nbsp; REACTIVE SFX &nbsp;·&nbsp; NO NETWORK &nbsp;·&nbsp; LOCAL RECORDS ONLY<br><a href="https://github.com/chrismunnps/hyperdrop" rel="noopener noreferrer">https://github.com/chrismunnps/hyperdrop</a></footer>
+  <footer><span class="shield">◈</span> HYPERDROP v1.4 &nbsp;·&nbsp; NO MUSIC &nbsp;·&nbsp; REACTIVE SFX &nbsp;·&nbsp; NO NETWORK &nbsp;·&nbsp; LOCAL RECORDS ONLY<br><a href="https://github.com/chrismunnps/hyperdrop" rel="noopener noreferrer">https://github.com/chrismunnps/hyperdrop</a></footer>
 </main>
 <script>
 (function () {
@@ -764,6 +854,7 @@
   var ACH_KEY = 'neonstack.achievements.v1';
   var MODE_KEY = 'hyperdrop.mode.v1';
   var SETTINGS_KEY = 'hyperdrop.settings.v1';
+  var STREAK_KEY = 'hyperdrop.streak.v1';
   var REPLAY_KEY = 'hyperdrop.replay.v1';
   var TICK_MS = 1000 / 60, MAX_STEPS_PER_FRAME = 15, MAX_REPLAY_EVENTS = 12000;
 
@@ -811,6 +902,23 @@
     I: '#22e8ff', O: '#ffe066', T: '#b46cff', S: '#5cff9d',
     Z: '#ff4fa3', J: '#4d8bff', L: '#ff9f43', JUNK: '#69708c'
   });
+  var PALETTES = Object.freeze([
+    { id: 'default', name: 'DEFAULT', colors: COLORS },
+    { id: 'deutan', name: 'DEUTAN', colors: Object.freeze({
+      I: '#22e8ff', O: '#ffd447', T: '#b07bff', S: '#4da6ff',
+      Z: '#ff8a4c', J: '#e8f0ff', L: '#ff6fd8', JUNK: '#6b7288'
+    }) },
+    { id: 'protan', name: 'PROTAN', colors: Object.freeze({
+      I: '#67e8f9', O: '#ffd166', T: '#c4b5fd', S: '#60a5fa',
+      Z: '#fb923c', J: '#f8fafc', L: '#f472b6', JUNK: '#71717a'
+    }) },
+    { id: 'tritan', name: 'TRITAN', colors: Object.freeze({
+      I: '#22d3ee', O: '#fbbf24', T: '#f472b6', S: '#a3e635',
+      Z: '#c084fc', J: '#60a5fa', L: '#fdba74', JUNK: '#71717a'
+    }) }
+  ]);
+  var PALETTE_BY_ID = Object.create(null);
+  PALETTES.forEach(function (palette) { PALETTE_BY_ID[palette.id] = palette; });
   var TYPES = Object.freeze(['I', 'O', 'T', 'S', 'Z', 'J', 'L']);
 
   function matrix(rows) {
@@ -873,9 +981,16 @@
     overlayScore: byId('overlayScore'), overlayScoreValue: byId('overlayScoreValue'),
     overlayScoreCaption: byId('overlayScoreCaption'), overlaySummary: byId('overlaySummary'),
     seedInput: byId('seedInput'), dailyBtn: byId('dailyBtn'), seedValue: byId('seedValue'),
+    copySeedBtn: byId('copySeedBtn'), shareBtn: byId('shareBtn'),
     primaryBtn: byId('primaryBtn'), secondaryBtn: byId('secondaryBtn'),
     pauseBtn: byId('pauseBtn'), sfxBtn: byId('sfxBtn'),
     hcBtn: byId('hcBtn'), clearBtn: byId('clearBtn'), srStatus: byId('srStatus'),
+    helpBtn: byId('helpBtn'), helpOverlay: byId('helpOverlay'), helpCloseBtn: byId('helpCloseBtn'),
+    hapticsBtn: byId('hapticsBtn'), hapticsState: byId('hapticsState'),
+    motionBtn: byId('motionBtn'), motionState: byId('motionState'),
+    paletteBtn: byId('paletteBtn'), paletteState: byId('paletteState'),
+    volumeInput: byId('volumeInput'), volumeValue: byId('volumeValue'),
+    streakValue: byId('streakValue'),
     replayStatus: byId('replayStatus'), replayCount: byId('replayCount'),
     saveReplayBtn: byId('saveReplayBtn'), loadReplayBtn: byId('loadReplayBtn'),
     playReplayBtn: byId('playReplayBtn'), verifyReplayBtn: byId('verifyReplayBtn'),
@@ -904,6 +1019,8 @@
     var kind = btn.getAttribute('data-power');
     if (!powerButtons[kind]) powerButtons[kind] = [];
     powerButtons[kind].push(btn);
+    var key = POWERS.indexOf(kind) + 1;
+    if (key > 0) btn.setAttribute('aria-keyshortcuts', String(key));
   });
   // The translucent deck is enabled only when the browser reports a touch-capable device.
   var coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -941,7 +1058,18 @@
       return value;
     });
   }
-  var settings = { sfx: true, highContrast: false, haptics: true };
+  var settings = {
+    sfx: true, sfxVolume: 70, highContrast: false, haptics: true,
+    reduceMotion: false, palette: 'default'
+  };
+  var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  function motionReduced() {
+    return settings.reduceMotion === true || !!(prefersReducedMotion && prefersReducedMotion.matches);
+  }
+  function cellColor(type) {
+    var palette = PALETTE_BY_ID[settings.palette] || PALETTES[0];
+    return palette.colors[type] || palette.colors.JUNK;
+  }
   function loadSettings() {
     var raw = safeGet(SETTINGS_KEY);
     if (!raw) return;
@@ -949,15 +1077,21 @@
       var parsed = parseSafe(raw);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
       settings.sfx = parsed.sfx !== false;
+      settings.sfxVolume = clampInt(parsed.sfxVolume, 0, 100);
       settings.highContrast = parsed.highContrast === true;
       settings.haptics = parsed.haptics !== false;
+      settings.reduceMotion = parsed.reduceMotion === true;
+      settings.palette = PALETTE_BY_ID[parsed.palette] ? parsed.palette : 'default';
     } catch (err) { /* corrupted storage: keep defaults */ }
   }
   function saveSettings() {
     safeSet(SETTINGS_KEY, JSON.stringify({
       sfx: settings.sfx === true,
+      sfxVolume: clampInt(settings.sfxVolume, 0, 100),
       highContrast: settings.highContrast === true,
-      haptics: settings.haptics !== false
+      haptics: settings.haptics !== false,
+      reduceMotion: settings.reduceMotion === true,
+      palette: PALETTE_BY_ID[settings.palette] ? settings.palette : 'default'
     }));
   }
   function applySettings() {
@@ -967,6 +1101,19 @@
     el.hcBtn.textContent = settings.highContrast ? 'HC ON' : 'HC OFF';
     el.hcBtn.setAttribute('aria-pressed', settings.highContrast ? 'true' : 'false');
     document.documentElement.classList.toggle('hc', settings.highContrast === true);
+    el.hapticsBtn.setAttribute('aria-pressed', settings.haptics ? 'true' : 'false');
+    el.hapticsBtn.setAttribute('aria-label', settings.haptics ? 'Disable vibration feedback' : 'Enable vibration feedback');
+    el.hapticsState.textContent = settings.haptics ? 'ON' : 'OFF';
+    el.motionBtn.setAttribute('aria-pressed', settings.reduceMotion ? 'true' : 'false');
+    el.motionBtn.setAttribute('aria-label', settings.reduceMotion ? 'Disable reduced motion' : 'Enable reduced motion');
+    el.motionState.textContent = settings.reduceMotion ? 'ON' : 'OFF';
+    document.documentElement.classList.toggle('reduced-motion', settings.reduceMotion === true);
+    var palette = PALETTE_BY_ID[settings.palette] || PALETTES[0];
+    settings.palette = palette.id;
+    el.paletteState.textContent = palette.name;
+    el.paletteBtn.setAttribute('aria-label', 'Colorblind palette: ' + palette.name);
+    el.volumeInput.value = String(clampInt(settings.sfxVolume, 0, 100));
+    el.volumeValue.textContent = clampInt(settings.sfxVolume, 0, 100) + '%';
   }
 
   function normalizeScores(list) {
@@ -1016,11 +1163,16 @@
   }
   function saveAchievements() { safeSet(ACH_KEY, JSON.stringify(Object.keys(game.achievements))); }
   function clearLocalData() {
-    [SCORE_KEY, ACH_KEY, MODE_KEY, SETTINGS_KEY, REPLAY_KEY].forEach(safeRemove);
+    [SCORE_KEY, ACH_KEY, MODE_KEY, SETTINGS_KEY, STREAK_KEY, REPLAY_KEY].forEach(safeRemove);
     game.scores = [];
     game.achievements = Object.create(null);
     game.achievementSnapshot = Object.create(null);
-    settings = { sfx: true, highContrast: false, haptics: true };
+    settings = {
+      sfx: true, sfxVolume: 70, highContrast: false, haptics: true,
+      reduceMotion: false, palette: 'default'
+    };
+    streak.current = 0; streak.best = 0; streak.lastDay = '';
+    updateStreakUI();
     applySettings();
     renderScores();
     renderAchievements();
@@ -1129,6 +1281,8 @@
     return audioCtx;
   }
   function tone(freq, dur, type, vol, slideTo, delay) {
+    var level = clampInt(settings.sfxVolume, 0, 100) / 100;
+    if (level <= 0) return;
     var ctx = ensureAudio();
     if (!ctx) return;
     try {
@@ -1139,7 +1293,7 @@
       osc.frequency.setValueAtTime(freq, t0);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol || 0.05), t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, (vol || 0.05) * level), t0 + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(gain);
       gain.connect(audioBus || ctx.destination);
@@ -1148,6 +1302,7 @@
     } catch (err) { /* audio is optional */ }
   }
   function pulseHud(kind) {
+    if (motionReduced()) return;
     var layer = el.pulseLayer;
     layer.className = 'on' + (kind ? ' ' + kind : '');
     window.clearTimeout(pulseTimer);
@@ -1227,6 +1382,8 @@
     achievements: {}, scores: []
   };
   var input = { left: false, right: false, down: false, dasDir: 0, dasTimer: 0, arrTimer: 0 };
+  var streak = { current: 0, best: 0, lastDay: '' };
+  var helpOpen = false, helpAutoPaused = false;
 
   function nowMs() { return performance.now(); }
   function gameClock() { return game.timeMs; }
@@ -1380,9 +1537,11 @@
       v: 1, exportedAt: new Date().toISOString(),
       scores: game.scores, achievements: Object.keys(game.achievements),
       settings: {
-        sfx: settings.sfx, highContrast: settings.highContrast,
-        haptics: settings.haptics
+        sfx: settings.sfx, sfxVolume: settings.sfxVolume,
+        highContrast: settings.highContrast, haptics: settings.haptics,
+        reduceMotion: settings.reduceMotion, palette: settings.palette
       },
+      streak: { current: streak.current, best: streak.best, lastDay: streak.lastDay },
       mode: game.mode, replay: game.replay
     };
   }
@@ -1406,13 +1565,20 @@
     });
     safeSet(ACH_KEY, JSON.stringify(Object.keys(game.achievements)));
     var imported = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-    settings = {
-      sfx: imported.sfx !== false,
-      highContrast: imported.highContrast === true,
-      haptics: imported.haptics !== false
-    };
+    settings.sfx = imported.sfx !== false;
+    settings.sfxVolume = clampInt(imported.sfxVolume, 0, 100);
+    settings.highContrast = imported.highContrast === true;
+    settings.haptics = imported.haptics !== false;
+    settings.reduceMotion = imported.reduceMotion === true;
+    settings.palette = PALETTE_BY_ID[imported.palette] ? imported.palette : 'default';
     saveSettings();
     applySettings();
+    var importedStreak = raw.streak && typeof raw.streak === 'object' ? raw.streak : {};
+    streak.current = clampInt(importedStreak.current, 0, 999999);
+    streak.best = Math.max(streak.current, clampInt(importedStreak.best, 0, 999999));
+    streak.lastDay = /^\d{8}$/.test(importedStreak.lastDay) ? importedStreak.lastDay : '';
+    saveStreak();
+    updateStreakUI();
     if (Object.prototype.hasOwnProperty.call(MODE_INFO, raw.mode)) {
       game.mode = raw.mode;
       safeSet(MODE_KEY, game.mode);
@@ -1455,14 +1621,107 @@
     reader.readAsText(file);
   }
 
+  /* ===========================================================
+     Sharing and help
+     =========================================================== */
+  function buildShareText() {
+    var s = game.stats;
+    return 'HYPERDROP ' + MODE_INFO[game.mode].name
+      + ' | ' + game.seedLabel
+      + ' | ' + game.score.toLocaleString('en-US') + ' PTS'
+      + ' | ' + game.lines + ' LINES'
+      + ' | LV ' + game.level
+      + ' | ' + (s.maxCombo + 1) + '× MAX COMBO'
+      + ' | ' + (s.piecesLocked || 0) + ' PIECES';
+  }
+  function fallbackCopy(text, done) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    document.body.appendChild(area);
+    area.select();
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch (err) { copied = false; }
+    document.body.removeChild(area);
+    if (copied) done(); else say('Clipboard unavailable');
+  }
+  function copyText(text, message) {
+    if (!text) return;
+    var done = function () { say(message); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        Promise.resolve(navigator.clipboard.writeText(text)).then(done, function () {
+          fallbackCopy(text, done);
+        });
+      } else fallbackCopy(text, done);
+    } catch (err) { fallbackCopy(text, done); }
+  }
+  function openHelp() {
+    if (helpOpen) return;
+    helpOpen = true;
+    helpAutoPaused = game.phase === 'playing';
+    if (helpAutoPaused) pauseGame();
+    el.helpOverlay.hidden = false;
+    el.helpCloseBtn.focus();
+    say('Help opened. Press F1 or Escape to close.');
+  }
+  function closeHelp() {
+    if (!helpOpen) return;
+    el.helpOverlay.hidden = true;
+    helpOpen = false;
+    var resume = helpAutoPaused && game.phase === 'paused';
+    helpAutoPaused = false;
+    el.helpBtn.focus();
+    if (resume) resumeGame();
+    say('Help closed.');
+  }
+
   /* Seeded PRNG. Cosmetic particles stay Math.random so they cannot desync play. */
   function pad2(value) { return String(value).padStart(2, '0'); }
   function cleanSeed(value) {
     return String(value == null ? '' : value).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 18);
   }
-  function dailySeedLabel() {
+  function shiftedDailyLabel(days) {
     var d = new Date();
+    d.setUTCDate(d.getUTCDate() + days);
     return 'D-' + d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate());
+  }
+  function dailySeedLabel() { return shiftedDailyLabel(0); }
+  function loadStreak() {
+    var raw = safeGet(STREAK_KEY);
+    if (!raw) return;
+    try {
+      var parsed = parseSafe(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      streak.current = clampInt(parsed.current, 0, 999999);
+      streak.best = Math.max(streak.current, clampInt(parsed.best, 0, 999999));
+      streak.lastDay = /^\d{8}$/.test(parsed.lastDay) ? parsed.lastDay : '';
+    } catch (err) { /* corrupted storage: start clean */ }
+  }
+  function saveStreak() {
+    safeSet(STREAK_KEY, JSON.stringify({
+      current: clampInt(streak.current, 0, 999999),
+      best: clampInt(streak.best, 0, 999999),
+      lastDay: /^\d{8}$/.test(streak.lastDay) ? streak.lastDay : ''
+    }));
+  }
+  function updateStreakUI() {
+    el.streakValue.textContent = streak.current + ' · BEST ' + streak.best;
+  }
+  function recordDailyRun() {
+    if (game.playback || game.replayVerify) return;
+    var today = dailySeedLabel();
+    if (game.seedLabel !== today) return;
+    var day = today.slice(2);
+    if (streak.lastDay === day) return;
+    streak.current = streak.lastDay === shiftedDailyLabel(-1).slice(2) ? streak.current + 1 : 1;
+    streak.best = Math.max(streak.best, streak.current);
+    streak.lastDay = day;
+    saveStreak();
+    updateStreakUI();
+    say('Daily streak: ' + streak.current + ' · BEST ' + streak.best);
   }
   function randomSeedLabel() {
     var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2348,6 +2607,9 @@
     row('GRAVITY', 'FLIPS ' + (s.flips || 0) + ' · TILTS ' + (s.tilts || 0) + ' · LOW-G ' + (s.lowGClears || 0));
     row('SPECIALS', specials.length ? specials.join(' · ') : 'NONE');
     row('POWERS', powers.length ? powers.join(' · ') : 'NONE');
+    if (/^D-\d{8}$/.test(game.seedLabel)) {
+      row('DAILY STREAK', streak.current + ' · BEST ' + streak.best);
+    }
     row('RECORD', recorded ? 'ARCHIVED LOCALLY' : 'NOT RANKED');
     if (newBadges.length) row('NEW BADGES', newBadges.join(' · '));
     el.overlaySummary.hidden = false;
@@ -2364,6 +2626,7 @@
     el.primaryBtn.textContent = primary;
     el.secondaryBtn.hidden = !secondary;
     if (secondary) el.secondaryBtn.textContent = secondary;
+    el.shareBtn.hidden = score === null || game.playback;
     el.overlaySummary.hidden = true;
     while (el.overlaySummary.firstChild) el.overlaySummary.removeChild(el.overlaySummary.firstChild);
     el.overlay.hidden = false;
@@ -2481,6 +2744,7 @@
     if (game.phase === 'gameover') return;
     if (game.playback) { finishPlayback(); return; }
     game.phase = 'gameover';
+    recordDailyRun();
     input.left = input.right = input.down = false;
     input.dasDir = 0;
     sfx.over();
@@ -2746,7 +3010,9 @@
     ctx.fillRect(0, 0, wrapW, wrapH);
 
     ctx.save();
-    if (game.shake > 0) ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+    if (game.shake > 0 && !motionReduced()) {
+      ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+    }
 
     // Low-gravity zone highlight.
     if (game.lowG) {
@@ -2817,7 +3083,7 @@
         c = game.board[y][x];
         if (c) {
           drawCell(ctx, offsetX + x * cellSize, offsetY + y * cellSize, cellSize,
-                   COLORS[c.type] || COLORS.JUNK,
+                   cellColor(c.type),
                    { special: c.special, timer: c.timer, hp: c.hp });
         }
       }
@@ -2846,7 +3112,7 @@
             var gc = a.matrix[cy][cx];
             if (gc && gy2 + cy >= 0 && gy2 + cy < ROWS) {
               drawCell(ctx, offsetX + (a.x + cx) * cellSize, offsetY + (gy2 + cy) * cellSize,
-                       cellSize, COLORS[gc.type],
+                       cellSize, cellColor(gc.type),
                        { alpha: enhanced ? 0.55 : 0.32, ghost: true, glow: enhanced,
                          special: gc.special, timer: gc.timer, hp: gc.hp });
             }
@@ -2858,7 +3124,7 @@
           var ac = a.matrix[cy][cx];
           if (ac && a.y + cy >= 0 && a.y + cy < ROWS) {
             drawCell(ctx, offsetX + (a.x + cx) * cellSize, offsetY + (a.y + cy) * cellSize,
-                     cellSize, COLORS[ac.type],
+                     cellSize, cellColor(ac.type),
                      { glow: true, special: ac.special, timer: ac.timer, hp: ac.hp });
           }
         }
@@ -2877,14 +3143,16 @@
       }
     }
 
-    // Particles.
-    for (i = 0; i < game.particles.length; i++) {
-      var p = game.particles[i];
-      ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.max));
-      ctx.fillStyle = p.color;
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 6;
-      ctx.fillRect(p.x, p.y, p.size, p.size);
+    // Particles (cosmetic; hidden when motion is reduced).
+    if (!motionReduced()) {
+      for (i = 0; i < game.particles.length; i++) {
+        var p = game.particles[i];
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.max));
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 6;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
     }
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -2899,6 +3167,11 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(2, 2, wrapW - 4, wrapH - 4);
     }
+    var description = 'Hyperdrop board: ' + game.score + ' points, ' + game.lines + ' lines, level '
+      + game.level + ', ' + MODE_INFO[game.mode].name + ' mode, gravity '
+      + (game.gravityDir === 1 ? 'down' : 'up')
+      + (game.active ? ', active ' + game.active.type + ' piece' : '') + '.';
+    if (el.board.getAttribute('aria-label') !== description) el.board.setAttribute('aria-label', description);
     renderPreviews();
   }
 
@@ -2939,15 +3212,21 @@
         for (x = minX; x <= maxX; x++) {
           if (m[y][x]) {
             drawCell(ctx, baseX + (x - minX) * size, baseY + (y - minY) * size,
-                     size, COLORS[types[s]], { glow: true });
+                     size, cellColor(types[s]), { glow: true });
           }
         }
       }
     }
   }
   function renderPreviews() {
-    drawPreview(el.nextCanvas, previewQueue(), false);
+    var next = previewQueue();
+    drawPreview(el.nextCanvas, next, false);
     drawPreview(el.holdCanvas, game.hold ? [game.hold.type] : [], true);
+    el.nextCanvas.setAttribute('aria-label', next.length
+      ? 'Next pieces: ' + next.map(function (piece) { return piece.type; }).join(', ')
+      : 'Next pieces: none');
+    el.holdCanvas.setAttribute('aria-label', game.hold
+      ? 'Held piece: ' + game.hold.type : 'Hold buffer empty');
   }
 
   /* ===========================================================
@@ -2958,7 +3237,7 @@
     'KeyA', 'KeyD', 'KeyS', 'KeyW', 'KeyQ', 'KeyX', 'KeyZ', 'KeyK',
     'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyG', 'KeyV', 'KeyL',
     'Digit1', 'Digit2', 'Digit3', 'Digit4',
-    'KeyP', 'Escape', 'KeyR', 'Enter'
+    'KeyP', 'Escape', 'KeyR', 'Enter', 'F1', 'Slash'
   ]);
   function isTyping(target) {
     return target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
@@ -2981,6 +3260,16 @@
     if (isTyping(e.target)) return;
     if (HANDLED_KEYS.indexOf(e.code) !== -1) e.preventDefault();
     if (e.repeat) return;
+
+    if (helpOpen) {
+      if (e.code === 'Escape' || e.code === 'F1' || e.code === 'Enter'
+        || (e.code === 'Slash' && e.shiftKey)) closeHelp();
+      return;
+    }
+    if (e.code === 'F1' || (e.code === 'Slash' && e.shiftKey)) {
+      openHelp();
+      return;
+    }
 
     if (game.phase !== 'playing') {
       if (e.code === 'Enter' || e.code === 'KeyP' || e.code === 'Escape') primaryAction();
@@ -3054,6 +3343,42 @@
     applySettings();
     saveSettings();
     say('High contrast ' + (settings.highContrast ? 'enabled' : 'disabled'));
+  });
+  el.helpBtn.addEventListener('click', openHelp);
+  el.helpCloseBtn.addEventListener('click', closeHelp);
+  el.hapticsBtn.addEventListener('click', function () {
+    settings.haptics = !settings.haptics;
+    saveSettings();
+    applySettings();
+    say('Haptics ' + (settings.haptics ? 'enabled' : 'disabled'));
+  });
+  el.motionBtn.addEventListener('click', function () {
+    settings.reduceMotion = !settings.reduceMotion;
+    saveSettings();
+    applySettings();
+    say('Reduced motion ' + (settings.reduceMotion ? 'enabled' : 'disabled'));
+  });
+  el.paletteBtn.addEventListener('click', function () {
+    var index = 0;
+    for (var i = 0; i < PALETTES.length; i += 1) {
+      if (PALETTES[i].id === settings.palette) { index = i; break; }
+    }
+    settings.palette = PALETTES[(index + 1) % PALETTES.length].id;
+    saveSettings();
+    applySettings();
+    say('Palette: ' + PALETTE_BY_ID[settings.palette].name);
+  });
+  el.volumeInput.addEventListener('input', function () {
+    settings.sfxVolume = clampInt(el.volumeInput.value, 0, 100);
+    saveSettings();
+    applySettings();
+  });
+  el.copySeedBtn.addEventListener('click', function () {
+    var seed = cleanSeed(el.seedInput.value) || game.seedLabel || 'RANDOM';
+    copyText(seed, 'Seed copied: ' + seed);
+  });
+  el.shareBtn.addEventListener('click', function () {
+    copyText(buildShareText(), 'Result summary copied');
   });
   var clearArmed = false, clearTimer = 0;
   el.clearBtn.addEventListener('click', function () {
@@ -3158,6 +3483,8 @@
   renderAchievements();
   loadSettings();
   applySettings();
+  loadStreak();
+  updateStreakUI();
   var storedReplay = safeGet(REPLAY_KEY);
   if (storedReplay) {
     try { loadReplayObject(parseSafe(storedReplay)); } catch (err) { /* ignore bad replay */ }

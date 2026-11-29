@@ -4,6 +4,25 @@ All notable changes to Hyperdrop are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 semantic versioning where practical.
 
+## v1.4 - 2026-11-29
+
+### Added
+
+- `COPY` for the current seed and `SHARE RESULT` for a compact text summary.
+- Local daily streak tracking with current/best values in Telemetry and daily
+  run summaries; only the first completed daily run per UTC day counts.
+- Accessibility settings: haptics toggle, SFX volume slider, manual
+  reduced-motion switch and a four-palette colorblind cycle.
+- In-board help overlay with `F1` / `?` shortcut, visible focus rings,
+  `aria-keyshortcuts` on controls and live canvas descriptions.
+
+### Changed
+
+- High-contrast styling now covers the help and accessibility panels.
+- Reduced motion suppresses HUD pulses, board shake and cosmetic particles.
+- Data export/import includes the new settings and streak state.
+- Footer version updated to `v1.4`.
+
 ## v1.3 - 2026-11-29
 
 ### Added
