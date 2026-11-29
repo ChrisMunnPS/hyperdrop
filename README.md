@@ -93,6 +93,17 @@ it is live. Audio never loads a file or network resource.
 - Active buffs show remaining seconds, and every power button shows its energy
   cost and affordability.
 
+### Replays and local data
+
+- The game loop uses a fixed timestep, and every input is logged with its tick.
+  `SAVE` archives the current run as a replay; `LOAD` reads one back; `PLAY`
+  watches it; `VERIFY` replays it and checks the archived score, lines and level.
+- Replays store only the mode, seed, input events and expected result — no
+  video, network service or personal data.
+- `EXPORT DATA` downloads a JSON backup of records, achievements, settings,
+  mode and the loaded replay. `IMPORT DATA` restores it with the same validation
+  used for normal local storage.
+
 ## Controls
 
 | Key | Action |
@@ -152,10 +163,11 @@ bin/smoke               # headless desktop + touch verification
 ```
 
 `bin/smoke` needs Chromium in `PATH`, or set `CHROMIUM=/path/to/browser`. It
-checks CSP freshness, runtime errors, footer metadata, touch-deck visibility,
-power-button wiring, settings persistence, clear-data flow, seeded runs,
-mode-specific records, run summaries and power timers on desktop and touch
-variants. See `CHANGELOG.md` for release history.
+checks CSP freshness and real browser enforcement, runtime errors, footer
+metadata, touch-deck visibility, power-button wiring, settings persistence,
+clear-data flow, seeded runs, mode-specific records, run summaries, power
+timers, replay determinism and data import/export on desktop and touch variants.
+See `CHANGELOG.md` for release history.
 
 ## License
 

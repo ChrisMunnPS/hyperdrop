@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nsI8CUsFZAsZh01Nsw4Epd2ubQiC2TBPGcoOw0OQ7AA='; style-src 'sha256-5YIhue6gqWhSRUuCiFcSOTUlOGVK8SoQX/QlG4m5m58='; img-src 'none'; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SGrUn670AtjkZfopZ1X3mcDhkN82K95S+svytd5A6ss='; style-src 'sha256-61tRGgTB7/poKsUKzYj6fZSxJw7hXT2TJIaCMLUhRKM='; img-src 'none'; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Hyperdrop — a futuristic gravity-bending block game. No music, no network, no tracking.">
@@ -485,6 +485,8 @@
   }
   .summary-row span:first-child { color: var(--muted); }
   .summary-row span:last-child { color: var(--text); text-align: right; }
+  .replay-actions { grid-template-columns: 1fr 1fr; }
+  .replay-actions .power { min-height: 30px; font-size: 10px; }
 
   html.hc {
     --bg: #000; --panel: #000; --line: #fff; --text: #fff; --muted: #d7e3ff;
@@ -705,6 +707,21 @@
         <h2>System Feed</h2>
         <p class="hint" id="systemMessage">Well online. Choose a mode.</p>
       </section>
+
+      <section class="panel" id="replayPanel">
+        <h2>Replay Lab <span class="count" id="replayCount">0 EVENTS</span></h2>
+        <p class="hint" id="replayStatus">No replay loaded.</p>
+        <div class="powers replay-actions">
+          <button class="power" type="button" id="saveReplayBtn">SAVE</button>
+          <button class="power" type="button" id="loadReplayBtn">LOAD</button>
+          <button class="power" type="button" id="playReplayBtn" disabled>PLAY</button>
+          <button class="power" type="button" id="verifyReplayBtn" disabled>VERIFY</button>
+          <button class="power" type="button" id="exportDataBtn">EXPORT DATA</button>
+          <button class="power" type="button" id="importDataBtn">IMPORT DATA</button>
+        </div>
+        <input type="file" id="replayFile" accept="application/json,.json" hidden>
+        <input type="file" id="dataFile" accept="application/json,.json" hidden>
+      </section>
     </aside>
   </div>
 
@@ -731,7 +748,7 @@
   <div class="sr-only" id="srStatus" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-  <footer><span class="shield">◈</span> HYPERDROP v1.2 &nbsp;·&nbsp; NO MUSIC &nbsp;·&nbsp; REACTIVE SFX &nbsp;·&nbsp; NO NETWORK &nbsp;·&nbsp; LOCAL RECORDS ONLY<br><a href="https://github.com/chrismunnps/hyperdrop" rel="noopener noreferrer">https://github.com/chrismunnps/hyperdrop</a></footer>
+  <footer><span class="shield">◈</span> HYPERDROP v1.3 &nbsp;·&nbsp; NO MUSIC &nbsp;·&nbsp; REACTIVE SFX &nbsp;·&nbsp; NO NETWORK &nbsp;·&nbsp; LOCAL RECORDS ONLY<br><a href="https://github.com/chrismunnps/hyperdrop" rel="noopener noreferrer">https://github.com/chrismunnps/hyperdrop</a></footer>
 </main>
 <script>
 (function () {
@@ -747,9 +764,16 @@
   var ACH_KEY = 'neonstack.achievements.v1';
   var MODE_KEY = 'hyperdrop.mode.v1';
   var SETTINGS_KEY = 'hyperdrop.settings.v1';
+  var REPLAY_KEY = 'hyperdrop.replay.v1';
+  var TICK_MS = 1000 / 60, MAX_STEPS_PER_FRAME = 15, MAX_REPLAY_EVENTS = 12000;
 
   var POWERS = Object.freeze(['slow', 'swap', 'laser', 'ghost']);
   var POWER_COST = Object.freeze({ slow: 25, swap: 20, laser: 35, ghost: 15 });
+  var REPLAY_TYPES = Object.freeze([
+    'leftDown', 'leftUp', 'rightDown', 'rightUp', 'downDown', 'downUp',
+    'rotate', 'rotateCCW', 'hardDrop', 'hold', 'flip', 'tiltLeft', 'tiltRight',
+    'tiltFlat', 'lowG', 'power:slow', 'power:swap', 'power:laser', 'power:ghost'
+  ]);
 
   var MODE_INFO = Object.freeze({
     classic: { name: 'CLASSIC', hint: 'Escalating speed. Clear lines to survive.', geometry: 'rect' },
@@ -852,6 +876,11 @@
     primaryBtn: byId('primaryBtn'), secondaryBtn: byId('secondaryBtn'),
     pauseBtn: byId('pauseBtn'), sfxBtn: byId('sfxBtn'),
     hcBtn: byId('hcBtn'), clearBtn: byId('clearBtn'), srStatus: byId('srStatus'),
+    replayStatus: byId('replayStatus'), replayCount: byId('replayCount'),
+    saveReplayBtn: byId('saveReplayBtn'), loadReplayBtn: byId('loadReplayBtn'),
+    playReplayBtn: byId('playReplayBtn'), verifyReplayBtn: byId('verifyReplayBtn'),
+    exportDataBtn: byId('exportDataBtn'), importDataBtn: byId('importDataBtn'),
+    replayFile: byId('replayFile'), dataFile: byId('dataFile'),
     scoreValue: byId('scoreValue'), levelValue: byId('levelValue'),
     linesValue: byId('linesValue'), comboValue: byId('comboValue'),
     waveValue: byId('waveValue'), comboBadge: byId('comboBadge'),
@@ -987,7 +1016,7 @@
   }
   function saveAchievements() { safeSet(ACH_KEY, JSON.stringify(Object.keys(game.achievements))); }
   function clearLocalData() {
-    [SCORE_KEY, ACH_KEY, MODE_KEY, SETTINGS_KEY].forEach(safeRemove);
+    [SCORE_KEY, ACH_KEY, MODE_KEY, SETTINGS_KEY, REPLAY_KEY].forEach(safeRemove);
     game.scores = [];
     game.achievements = Object.create(null);
     game.achievementSnapshot = Object.create(null);
@@ -1184,6 +1213,9 @@
     particles: [], shake: 0, flash: 0,
     history: null, nextSpecialAt: 6, lastTime: 0,
     seedLabel: 'RANDOM', rngState: 0, runStartedAt: 0, hudTickAt: 0,
+    tick: 0, timeMs: 0, acc: 0,
+    replay: null, replayEvents: [], replayIndex: 0,
+    playback: false, recording: false, replayVerify: false,
     achievementSnapshot: Object.create(null),
     stats: {
       maxCombo: 0, tetrisCount: 0, cascadeClears: 0,
@@ -1197,15 +1229,231 @@
   var input = { left: false, right: false, down: false, dasDir: 0, dasTimer: 0, arrTimer: 0 };
 
   function nowMs() { return performance.now(); }
-  function secondsLeft(deadline) { return Math.max(0, Math.ceil((deadline - nowMs()) / 1000)); }
+  function gameClock() { return game.timeMs; }
+  function secondsLeft(deadline) { return Math.max(0, Math.ceil((deadline - gameClock()) / 1000)); }
   function say(text) {
     el.systemMessage.textContent = text;
     el.srStatus.textContent = text;
   }
   function scoreMultiplier() {
-    return game.slowUntil > nowMs() ? 1.5 : 1;
+    return game.slowUntil > gameClock() ? 1.5 : 1;
   }
   function award(points) { game.score += Math.round(points * scoreMultiplier()); }
+
+  /* Deterministic replay: fixed ticks plus a whitelisted input log. */
+  function logReplay(type) {
+    if (!game.recording || game.playback || game.phase !== 'playing') return;
+    if (REPLAY_TYPES.indexOf(type) === -1 || game.replayEvents.length >= MAX_REPLAY_EVENTS) return;
+    game.replayEvents.push({ t: game.tick, a: type });
+    updateReplayUI();
+  }
+  function applyReplayEvent(ev) {
+    if (!ev || !ev.a) return;
+    switch (ev.a) {
+      case 'leftDown': input.left = true; startHorizontal(-1); break;
+      case 'leftUp': input.left = false; stopHorizontal(-1); break;
+      case 'rightDown': input.right = true; startHorizontal(1); break;
+      case 'rightUp': input.right = false; stopHorizontal(1); break;
+      case 'downDown': input.down = true; break;
+      case 'downUp': input.down = false; break;
+      case 'rotate': rotate(1); break;
+      case 'rotateCCW': rotate(-1); break;
+      case 'hardDrop': hardDrop(); break;
+      case 'hold': holdPiece(); break;
+      case 'flip': flipGravity(); break;
+      case 'tiltLeft': setTilt(-1); break;
+      case 'tiltRight': setTilt(1); break;
+      case 'tiltFlat': setTilt(0); break;
+      case 'lowG': toggleLowG(); break;
+      default:
+        if (ev.a.indexOf('power:') === 0) usePower(ev.a.slice(6));
+        break;
+    }
+  }
+  function applyReplayEvents() {
+    if (!game.playback || !game.replay) return;
+    while (game.replayIndex < game.replayEvents.length
+      && game.replayEvents[game.replayIndex].t <= game.tick) {
+      applyReplayEvent(game.replayEvents[game.replayIndex]);
+      game.replayIndex += 1;
+    }
+  }
+  function buildReplay() {
+    return {
+      v: 1, mode: game.mode, seed: game.seedLabel, ticks: game.tick,
+      events: game.replayEvents.slice(0, MAX_REPLAY_EVENTS),
+      expected: { score: game.score, lines: game.lines, level: game.level }
+    };
+  }
+  function sanitizeReplay(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var mode = Object.prototype.hasOwnProperty.call(MODE_INFO, raw.mode) ? raw.mode : 'classic';
+    var events = Array.isArray(raw.events) ? raw.events.slice(0, MAX_REPLAY_EVENTS) : [];
+    events = events.filter(function (ev) {
+      return ev && typeof ev === 'object' && REPLAY_TYPES.indexOf(ev.a) !== -1;
+    }).map(function (ev) {
+      return { t: clampInt(ev.t, 0, 10000000), a: ev.a };
+    }).sort(function (a, b) { return a.t - b.t; });
+    var expected = raw.expected && typeof raw.expected === 'object' ? raw.expected : {};
+    return {
+      v: 1, mode: mode, seed: cleanSeed(raw.seed) || 'RANDOM',
+      ticks: clampInt(raw.ticks, 0, 10000000), events: events,
+      expected: {
+        score: clampInt(expected.score, 0, 1000000000),
+        lines: clampInt(expected.lines, 0, 999999),
+        level: clampInt(expected.level, 1, 999)
+      }
+    };
+  }
+  function updateReplayUI() {
+    var count = game.replay ? game.replay.events.length : game.replayEvents.length;
+    el.replayCount.textContent = count + ' EVENTS';
+    el.playReplayBtn.disabled = !game.replay || game.phase === 'playing' || game.phase === 'paused';
+    el.verifyReplayBtn.disabled = el.playReplayBtn.disabled;
+    if (game.replay) {
+      el.replayStatus.textContent = game.replay.seed + ' · ' + MODE_INFO[game.replay.mode].name
+        + ' · ' + game.replay.events.length + ' events';
+    } else if (game.playback) {
+      el.replayStatus.textContent = 'Playback running';
+    } else {
+      el.replayStatus.textContent = 'No replay loaded.';
+    }
+  }
+  function startPlayback(replay) {
+    if (!replay || game.phase === 'playing' || game.phase === 'paused') return;
+    game.replay = replay;
+    game.mode = replay.mode;
+    el.seedInput.value = replay.seed;
+    game.playback = true;
+    game.replayVerify = false;
+    game.recording = false;
+    game.replayEvents = replay.events.slice();
+    game.replayIndex = 0;
+    resetGame();
+    hideOverlay();
+    say('Replay playback: ' + replay.seed);
+    updateReplayUI();
+  }
+  function finishPlayback() {
+    if (!game.playback || !game.replay) return;
+    var expected = game.replay.expected || {};
+    var ok = game.score === expected.score && game.lines === expected.lines
+      && game.level === expected.level;
+    game.playback = false;
+    game.recording = true;
+    game.phase = 'gameover';
+    input.left = input.right = input.down = false;
+    input.dasDir = 0;
+    if (game.replayVerify) {
+      showOverlay('REPLAY CHECK', ok ? 'VERIFIED' : 'MISMATCH',
+        ok ? 'The replay reproduced the archived result exactly.'
+           : 'The replay diverged from its archived result.',
+        game.score, 'REINITIALIZE', null);
+      say(ok ? 'Replay verified.' : 'Replay mismatch.');
+    } else {
+      showOverlay('PLAYBACK COMPLETE', 'REPLAY ENDED',
+        'Replay finished. Reinitialize for a new run.', game.score, 'REINITIALIZE', null);
+      say('Replay ended. Final score ' + game.score + '.');
+    }
+    game.replayVerify = false;
+    renderSummary(false);
+    updateHUD();
+  }
+  function saveReplay() {
+    if (game.playback || game.replayEvents.length === 0) return;
+    game.replay = buildReplay();
+    safeSet(REPLAY_KEY, JSON.stringify(game.replay));
+    updateReplayUI();
+    say('Replay saved: ' + game.replay.events.length + ' events');
+  }
+  function loadReplayObject(raw) {
+    var replay = sanitizeReplay(raw);
+    if (!replay) { say('Replay file was invalid'); return false; }
+    game.replay = replay;
+    game.replayEvents = [];
+    updateReplayUI();
+    say('Replay loaded: ' + replay.seed);
+    return true;
+  }
+  function exportDataObject() {
+    return {
+      v: 1, exportedAt: new Date().toISOString(),
+      scores: game.scores, achievements: Object.keys(game.achievements),
+      settings: {
+        sfx: settings.sfx, highContrast: settings.highContrast,
+        haptics: settings.haptics
+      },
+      mode: game.mode, replay: game.replay
+    };
+  }
+  function importDataObject(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    var scores = Array.isArray(raw.scores) ? raw.scores.slice(0, 200) : [];
+    game.scores = normalizeScores(scores.map(function (item) {
+      return {
+        name: sanitizeName(item && item.name),
+        score: clampInt(item && item.score, 0, 1000000000),
+        lines: clampInt(item && item.lines, 0, 999999),
+        date: item && typeof item.date === 'string' ? item.date.slice(0, 10) : '',
+        mode: item && Object.prototype.hasOwnProperty.call(MODE_INFO, item.mode) ? item.mode : 'classic'
+      };
+    }));
+    safeSet(SCORE_KEY, JSON.stringify(game.scores));
+    var ids = Array.isArray(raw.achievements) ? raw.achievements : [];
+    game.achievements = Object.create(null);
+    ids.slice(0, 40).forEach(function (id) {
+      if (typeof id === 'string' && ACH_IDS[id]) game.achievements[id] = true;
+    });
+    safeSet(ACH_KEY, JSON.stringify(Object.keys(game.achievements)));
+    var imported = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    settings = {
+      sfx: imported.sfx !== false,
+      highContrast: imported.highContrast === true,
+      haptics: imported.haptics !== false
+    };
+    saveSettings();
+    applySettings();
+    if (Object.prototype.hasOwnProperty.call(MODE_INFO, raw.mode)) {
+      game.mode = raw.mode;
+      safeSet(MODE_KEY, game.mode);
+      modeButtons.forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-mode') === game.mode);
+      });
+    }
+    if (raw.replay) {
+      game.replay = sanitizeReplay(raw.replay);
+      safeSet(REPLAY_KEY, JSON.stringify(game.replay));
+    }
+    renderScores();
+    renderAchievements();
+    updateHUD();
+    updateReplayUI();
+    say('Local data imported');
+    return true;
+  }
+  function downloadText(filename, text) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function readJsonFile(input, handler) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try { handler(parseSafe(String(reader.result))); }
+      catch (err) { say('File could not be parsed'); }
+      input.value = '';
+    };
+    reader.onerror = function () { say('File could not be read'); input.value = ''; };
+    reader.readAsText(file);
+  }
 
   /* Seeded PRNG. Cosmetic particles stay Math.random so they cannot desync play. */
   function pad2(value) { return String(value).padStart(2, '0'); }
@@ -1261,7 +1509,7 @@
       walls.push([]);
       for (x = 0; x < COLS; x++) walls[y].push(false);
     }
-    var widen = game.widenUntil > nowMs();
+    var widen = game.widenUntil > gameClock();
     if (game.geometry === 'bottleneck') {
       for (y = 5; y <= 9; y++) {
         walls[y][0] = true;
@@ -1803,7 +2051,7 @@
     }
 
     if (game.combo >= 1) {
-      game.widenUntil = nowMs() + 6000;
+      game.widenUntil = gameClock() + 6000;
       recomputeWalls();
     }
     for (y = 0; y < ROWS; y++) spawnClearParticles(y);
@@ -1891,7 +2139,7 @@
     haptic([15, 20, 15]);
 
     if (kind === 'slow') {
-      game.slowUntil = nowMs() + 9000;
+      game.slowUntil = gameClock() + 9000;
       say('Time dilation: gravity slowed, score ×1.5');
       sfx.power();
     } else if (kind === 'swap') {
@@ -1927,7 +2175,7 @@
       say('Row laser: ' + cleared + ' cells vaporized');
       sfx.special();
     } else if (kind === 'ghost') {
-      game.ghostUntil = nowMs() + 12000;
+      game.ghostUntil = gameClock() + 12000;
       say('Ghost grid: landing trace enhanced');
       sfx.power();
     }
@@ -2041,6 +2289,7 @@
       el.shieldValue.textContent = Math.round(game.shield) + '%';
     }
     evaluateAchievements();
+    updateReplayUI();
   }
   function renderScores() {
     while (el.scoreList.firstChild) el.scoreList.removeChild(el.scoreList.firstChild);
@@ -2061,7 +2310,7 @@
   }
   function renderSummary(recorded) {
     var s = game.stats;
-    var spent = Math.max(0, Math.floor((nowMs() - game.runStartedAt) / 1000));
+    var spent = Math.max(0, Math.floor((gameClock() - game.runStartedAt) / 1000));
     var duration = pad2(Math.floor(spent / 60)) + ':' + pad2(spent % 60);
     var powerLabels = { slow: 'DILATE', swap: 'SWAP', laser: 'LASER', ghost: 'GHOST' };
     var powers = POWERS.filter(function (kind) { return (s.powersUsed[kind] || 0) > 0; }).map(function (kind) {
@@ -2158,8 +2407,17 @@
     game.seedLabel = cleanSeed(el.seedInput.value) || randomSeedLabel();
     game.rngState = seedHash(game.seedLabel);
     el.seedInput.value = game.seedLabel;
-    game.runStartedAt = nowMs();
+    game.tick = 0; game.timeMs = 0; game.acc = 0;
+    game.runStartedAt = gameClock();
     game.hudTickAt = 0;
+    if (game.playback) {
+      game.recording = false;
+      game.replayIndex = 0;
+    } else {
+      game.recording = true;
+      game.replayEvents = [];
+      game.replayVerify = false;
+    }
     game.achievementSnapshot = Object.create(null);
     Object.keys(game.achievements).forEach(function (id) { game.achievementSnapshot[id] = true; });
     input.left = input.right = input.down = false;
@@ -2171,10 +2429,12 @@
     spawnPiece();
     game.phase = 'playing';
     game.lastTime = nowMs();
+    game.acc = 0;
     hideOverlay();
     say('Well initialized: ' + MODE_INFO[game.mode].name);
     sfx.start();
     updateHUD();
+    updateReplayUI();
   }
   function pauseGame() {
     if (game.phase !== 'playing') return;
@@ -2188,6 +2448,7 @@
     if (game.phase !== 'paused') return;
     game.phase = 'playing';
     game.lastTime = nowMs();
+    game.acc = 0;
     hideOverlay();
     updateHUD();
   }
@@ -2218,6 +2479,7 @@
   }
   function gameOver() {
     if (game.phase === 'gameover') return;
+    if (game.playback) { finishPlayback(); return; }
     game.phase = 'gameover';
     input.left = input.right = input.down = false;
     input.dasDir = 0;
@@ -2245,7 +2507,7 @@
     var base = Math.max(55, 850 * Math.pow(0.82, game.level - 1));
     if (game.mode === 'survival') base *= Math.max(0.42, 1 - 0.06 * (game.wave - 1));
     if (game.mode === 'boss') base *= 0.9;
-    if (game.slowUntil > nowMs()) base *= 2.6;
+    if (game.slowUntil > gameClock()) base *= 2.6;
     if (game.lowG && game.active) {
       var y = game.active.y;
       if (y >= 5 && y <= 11) base *= 2.4;
@@ -2321,17 +2583,30 @@
     game.flash = Math.max(0, game.flash - dt / 320);
     game.shake = Math.max(0, game.shake - dt * 0.02);
   }
-  function frame(now) {
-    var dt = Math.min(80, Math.max(0, now - game.lastTime));
-    game.lastTime = now;
+  function stepGame() {
+    game.tick += 1;
+    game.timeMs += TICK_MS;
     if (game.phase === 'playing') {
-      update(dt);
-      if (now - game.hudTickAt >= 200) {
-        game.hudTickAt = now;
-        updateBuffChip();
-      }
+      applyReplayEvents();
+      update(TICK_MS);
     }
-    if (game.phase === 'playing' || game.phase === 'gameover') updateParticles(dt);
+    if (game.phase === 'playing' || game.phase === 'gameover') updateParticles(TICK_MS);
+    if (game.playback && game.replay && game.tick >= game.replay.ticks
+      && game.phase === 'playing') finishPlayback();
+  }
+  function frame(now) {
+    var elapsed = Math.min(250, Math.max(0, now - game.lastTime));
+    game.lastTime = now;
+    game.acc += elapsed;
+    var steps = 0;
+    while (game.acc >= TICK_MS && steps++ < MAX_STEPS_PER_FRAME) {
+      game.acc -= TICK_MS;
+      stepGame();
+    }
+    if (game.phase === 'playing' && gameClock() - game.hudTickAt >= 200) {
+      game.hudTickAt = gameClock();
+      updateBuffChip();
+    }
     render();
     window.requestAnimationFrame(frame);
   }
@@ -2564,7 +2839,7 @@
     var a = game.active;
     if (a && game.clearTimer <= 0) {
       var gy2 = ghostRow(), cy, cx;
-      var enhanced = game.ghostUntil > nowMs();
+      var enhanced = game.ghostUntil > gameClock();
       if (gy2 !== a.y) {
         for (cy = 0; cy < a.matrix.length; cy++) {
           for (cx = 0; cx < a.matrix[cy].length; cx++) {
@@ -2619,7 +2894,7 @@
       ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.35, game.flash * 0.35) + ')';
       ctx.fillRect(0, 0, wrapW, wrapH);
     }
-    if (game.slowUntil > nowMs() && game.phase === 'playing') {
+    if (game.slowUntil > gameClock() && game.phase === 'playing') {
       ctx.strokeStyle = 'rgba(34,232,255,.7)';
       ctx.lineWidth = 2;
       ctx.strokeRect(2, 2, wrapW - 4, wrapH - 4);
@@ -2711,38 +2986,47 @@
       if (e.code === 'Enter' || e.code === 'KeyP' || e.code === 'Escape') primaryAction();
       return;
     }
+    if (game.playback) return;
     switch (e.code) {
       case 'ArrowLeft': case 'KeyA':
-        if (!input.left) { input.left = true; startHorizontal(-1); }
+        if (!input.left) { input.left = true; startHorizontal(-1); logReplay('leftDown'); }
         break;
       case 'ArrowRight': case 'KeyD':
-        if (!input.right) { input.right = true; startHorizontal(1); }
+        if (!input.right) { input.right = true; startHorizontal(1); logReplay('rightDown'); }
         break;
-      case 'ArrowDown': case 'KeyS': input.down = true; break;
-      case 'ArrowUp': case 'KeyW': case 'KeyX': rotate(1); break;
-      case 'KeyQ': rotate(-1); break;
-      case 'KeyC': case 'ShiftLeft': case 'ShiftRight': holdPiece(); break;
-      case 'Space': hardDrop(); break;
-      case 'KeyG': flipGravity(); break;
-      case 'KeyZ': setTilt(-1); break;
-      case 'KeyV': setTilt(1); break;
-      case 'KeyK': setTilt(0); break;
-      case 'KeyL': toggleLowG(); break;
-      case 'Digit1': usePower('slow'); break;
-      case 'Digit2': usePower('swap'); break;
-      case 'Digit3': usePower('laser'); break;
-      case 'Digit4': usePower('ghost'); break;
+      case 'ArrowDown': case 'KeyS':
+        if (!input.down) { input.down = true; logReplay('downDown'); }
+        break;
+      case 'ArrowUp': case 'KeyW': case 'KeyX': rotate(1); logReplay('rotate'); break;
+      case 'KeyQ': rotate(-1); logReplay('rotateCCW'); break;
+      case 'KeyC': case 'ShiftLeft': case 'ShiftRight': holdPiece(); logReplay('hold'); break;
+      case 'Space': hardDrop(); logReplay('hardDrop'); break;
+      case 'KeyG': flipGravity(); logReplay('flip'); break;
+      case 'KeyZ': setTilt(-1); logReplay('tiltLeft'); break;
+      case 'KeyV': setTilt(1); logReplay('tiltRight'); break;
+      case 'KeyK': setTilt(0); logReplay('tiltFlat'); break;
+      case 'KeyL': toggleLowG(); logReplay('lowG'); break;
+      case 'Digit1': usePower('slow'); logReplay('power:slow'); break;
+      case 'Digit2': usePower('swap'); logReplay('power:swap'); break;
+      case 'Digit3': usePower('laser'); logReplay('power:laser'); break;
+      case 'Digit4': usePower('ghost'); logReplay('power:ghost'); break;
       case 'KeyP': case 'Escape': pauseGame(); break;
       case 'KeyR': resetGame(); break;
       default: break;
     }
   });
   document.addEventListener('keyup', function (e) {
-    if (isTyping(e.target)) return;
+    if (isTyping(e.target) || game.playback) return;
     switch (e.code) {
-      case 'ArrowLeft': case 'KeyA': input.left = false; stopHorizontal(-1); break;
-      case 'ArrowRight': case 'KeyD': input.right = false; stopHorizontal(1); break;
-      case 'ArrowDown': case 'KeyS': input.down = false; break;
+      case 'ArrowLeft': case 'KeyA':
+        if (input.left) { input.left = false; stopHorizontal(-1); logReplay('leftUp'); }
+        break;
+      case 'ArrowRight': case 'KeyD':
+        if (input.right) { input.right = false; stopHorizontal(1); logReplay('rightUp'); }
+        break;
+      case 'ArrowDown': case 'KeyS':
+        if (input.down) { input.down = false; logReplay('downUp'); }
+        break;
       default: break;
     }
   });
@@ -2797,9 +3081,33 @@
   el.seedInput.addEventListener('change', function () {
     el.seedInput.value = cleanSeed(el.seedInput.value);
   });
+  el.saveReplayBtn.addEventListener('click', saveReplay);
+  el.loadReplayBtn.addEventListener('click', function () { el.replayFile.click(); });
+  el.replayFile.addEventListener('change', function () {
+    readJsonFile(el.replayFile, function (raw) { loadReplayObject(raw); });
+  });
+  el.playReplayBtn.addEventListener('click', function () { startPlayback(game.replay); });
+  el.verifyReplayBtn.addEventListener('click', function () {
+    if (!game.replay) return;
+    game.replayVerify = true;
+    startPlayback(game.replay);
+    game.replayVerify = true;
+  });
+  el.exportDataBtn.addEventListener('click', function () {
+    downloadText('hyperdrop-data.json', JSON.stringify(exportDataObject(), null, 2));
+    say('Local data exported');
+  });
+  el.importDataBtn.addEventListener('click', function () { el.dataFile.click(); });
+  el.dataFile.addEventListener('change', function () {
+    readJsonFile(el.dataFile, function (raw) { importDataObject(raw); });
+  });
   POWERS.forEach(function (kind) {
     (powerButtons[kind] || []).forEach(function (btn) {
-      btn.addEventListener('click', function () { usePower(kind); });
+      btn.addEventListener('click', function () {
+        if (game.playback) return;
+        usePower(kind);
+        logReplay('power:' + kind);
+      });
     });
   });
   modeButtons.forEach(function (btn) {
@@ -2815,26 +3123,26 @@
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
     e.preventDefault();
-    if (game.phase !== 'playing') return;
+    if (game.phase !== 'playing' || game.playback) return;
     var act = btn.getAttribute('data-act');
     try { btn.setPointerCapture(e.pointerId); } catch (err) { /* no-op */ }
     if (act !== 'slow') haptic(act === 'drop' ? [12, 18, 20] : 8);
-    if (act === 'left') { input.left = true; startHorizontal(-1); }
-    else if (act === 'right') { input.right = true; startHorizontal(1); }
-    else if (act === 'down') { input.down = true; }
-    else if (act === 'rotate') rotate(1);
-    else if (act === 'drop') hardDrop();
-    else if (act === 'hold') holdPiece();
-    else if (act === 'flip') flipGravity();
-    else if (act === 'slow') usePower('slow');
+    if (act === 'left') { input.left = true; startHorizontal(-1); logReplay('leftDown'); }
+    else if (act === 'right') { input.right = true; startHorizontal(1); logReplay('rightDown'); }
+    else if (act === 'down') { input.down = true; logReplay('downDown'); }
+    else if (act === 'rotate') { rotate(1); logReplay('rotate'); }
+    else if (act === 'drop') { hardDrop(); logReplay('hardDrop'); }
+    else if (act === 'hold') { holdPiece(); logReplay('hold'); }
+    else if (act === 'flip') { flipGravity(); logReplay('flip'); }
+    else if (act === 'slow') { usePower('slow'); logReplay('power:slow'); }
   });
   function endTouch(e) {
     var btn = e.target.closest('[data-act]');
-    if (!btn) return;
+    if (!btn || game.playback) return;
     var act = btn.getAttribute('data-act');
-    if (act === 'left') { input.left = false; stopHorizontal(-1); }
-    else if (act === 'right') { input.right = false; stopHorizontal(1); }
-    else if (act === 'down') input.down = false;
+    if (act === 'left') { input.left = false; stopHorizontal(-1); logReplay('leftUp'); }
+    else if (act === 'right') { input.right = false; stopHorizontal(1); logReplay('rightUp'); }
+    else if (act === 'down') { input.down = false; logReplay('downUp'); }
   }
   el.touchControls.addEventListener('pointerup', endTouch);
   el.touchControls.addEventListener('pointercancel', endTouch);
@@ -2850,6 +3158,10 @@
   renderAchievements();
   loadSettings();
   applySettings();
+  var storedReplay = safeGet(REPLAY_KEY);
+  if (storedReplay) {
+    try { loadReplayObject(parseSafe(storedReplay)); } catch (err) { /* ignore bad replay */ }
+  }
   game.board = emptyBoard();
   game.geometry = 'rect';
   recomputeWalls();

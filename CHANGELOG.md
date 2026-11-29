@@ -4,6 +4,24 @@ All notable changes to Hyperdrop are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 semantic versioning where practical.
 
+## v1.3 - 2026-11-29
+
+### Added
+
+- Fixed-timestep game loop and deterministic input replay log. Replays can be
+  saved, loaded, played back and verified against their archived result.
+- JSON export/import for local records, achievements, settings, mode and the
+  loaded replay.
+- Replay Lab panel with save/load/play/verify and data export/import controls.
+- `bin/smoke` now loads the real page with CSP intact and confirms that a
+  tampered script is rejected by the browser.
+
+### Changed
+
+- Gameplay deadlines now use the deterministic game clock instead of wall-clock
+  time; cosmetic effects remain real-time.
+- Footer version updated to `v1.3`.
+
 ## v1.2 - 2026-11-29
 
 ### Added

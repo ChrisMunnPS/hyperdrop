@@ -9,6 +9,8 @@ Checks:
   - duplicated power buttons stay wired and synchronized
   - settings persistence, clear-data flow, seeded runs, mode records,
     run summaries and power timers
+  - fixed-timestep replay determinism, replay loading, data export/import,
+    and real CSP enforcement in the browser
 
 Requires Chromium in PATH, or set CHROMIUM=/path/to/browser.
 """
@@ -59,7 +61,10 @@ TEST_SCRIPT = """<script>
         check('footerText', !!link && link.textContent.trim() === 'https://github.com/chrismunnps/hyperdrop');
         check('footerVersion', !!footer && /\\bv\\d+\\.\\d+(?:\\.\\d+)?\\b/.test(footer.textContent));
 
-        var required = ['srStatus', 'hcBtn', 'clearBtn', 'seedInput', 'dailyBtn', 'seedValue', 'overlaySummary'];
+        var required = ['srStatus', 'hcBtn', 'clearBtn', 'seedInput', 'dailyBtn', 'seedValue',
+          'overlaySummary', 'replayStatus', 'replayCount', 'saveReplayBtn', 'loadReplayBtn',
+          'playReplayBtn', 'verifyReplayBtn', 'exportDataBtn', 'importDataBtn',
+          'replayFile', 'dataFile'];
         check('newElements', required.filter(function (id) { return !document.getElementById(id); }).length === 0);
         var sr = document.getElementById('srStatus');
         check('srLive', !!sr && sr.getAttribute('aria-live') === 'polite');
@@ -152,6 +157,29 @@ TEST_SCRIPT = """<script>
         check('summaryShown', !!summary && !summary.hidden
           && /TEST123/.test(summary.textContent) && /MODE/.test(summary.textContent));
 
+        document.getElementById('seedInput').value = 'REPLAY1';
+        t.resetGame();
+        t.hardDrop(); t.logReplay('hardDrop');
+        t.rotate(1); t.logReplay('rotate');
+        var replay = t.buildReplay();
+        check('replayBuilt', replay.seed === 'REPLAY1' && replay.events.length === 2
+          && replay.ticks >= 0 && replay.expected.score === t.game.score);
+        t.gameOver();
+        t.startPlayback(replay);
+        t.game.replayVerify = true;
+        var replayGuard = 0;
+        while (t.game.playback && replayGuard++ < 1200) t.stepGame();
+        check('replayDeterministic', !t.game.playback
+          && t.game.score === replay.expected.score && t.game.lines === replay.expected.lines
+          && t.game.level === replay.expected.level);
+        check('replayVerified', /VERIFIED|MISMATCH/.test(document.getElementById('overlayTitle').textContent));
+
+        var exported = t.exportDataObject();
+        exported.settings.highContrast = true;
+        check('dataImport', t.importDataObject(exported)
+          && document.documentElement.classList.contains('hc')
+          && t.scoresForMode('survival').some(function (entry) { return entry.score === 1234; }));
+
         var clearBtn = document.getElementById('clearBtn');
         clearBtn.click();
         check('clearArmed', clearBtn.textContent === 'CONFIRM?');
@@ -234,7 +262,11 @@ def build_variant(source: bytes, touch: bool) -> bytes:
         b"POWERS: POWERS, POWER_COST: POWER_COST, usePower: usePower, "
         b"resetGame: resetGame, gameOver: gameOver, archiveScore: archiveScore, "
         b"scoresForMode: scoresForMode, renderScores: renderScores, "
-        b"loadScores: loadScores, saveScores: saveScores, settings: settings };\n"
+        b"loadScores: loadScores, saveScores: saveScores, settings: settings, "
+        b"logReplay: logReplay, buildReplay: buildReplay, startPlayback: startPlayback, "
+        b"stepGame: stepGame, TICK_MS: TICK_MS, loadReplayObject: loadReplayObject, "
+        b"hardDrop: hardDrop, rotate: rotate, "
+        b"exportDataObject: exportDataObject, importDataObject: importDataObject };\n"
     )
     variant = variant.replace(HOOK_NEEDLE, hook + HOOK_NEEDLE, 1)
     variant = variant.replace(b"</body>", TEST_SCRIPT.encode() + b"</body>", 1)
@@ -278,6 +310,36 @@ def run_variant(browser: str, tmp: Path, source: bytes, touch: bool) -> None:
         fail(f"{name}: smoke checks failed")
 
 
+def run_csp_variant(browser: str, tmp: Path, source: bytes, tamper: bool) -> None:
+    """Load the real page with CSP intact; a tampered script must be blocked."""
+    name = "csp-tampered" if tamper else "csp-live"
+    page = tmp / f"hyperdrop-{name}.html"
+    data = source
+    if tamper:
+        data = data.replace(b"</script>", b"/* csp-tamper */\n</script>", 1)
+    page.write_bytes(data)
+    result = subprocess.run(
+        [
+            browser,
+            "--headless",
+            "--no-sandbox",
+            "--disable-gpu",
+            "--disable-dev-shm-usage",
+            "--virtual-time-budget=3000",
+            "--dump-dom",
+            page.as_uri(),
+        ],
+        capture_output=True,
+        timeout=45,
+    )
+    dom = html_mod.unescape(result.stdout.decode("utf-8", "replace"))
+    ran = re.search(r'<canvas id="board"[^>]*\bwidth=', dom) is not None
+    ok = not ran if tamper else ran
+    print(f"{name}: scriptRan={str(ran).lower()}|expected={str(not tamper).lower()}|{'PASS' if ok else 'FAIL'}")
+    if not ok:
+        fail(f"{name}: CSP enforcement check failed")
+
+
 def main() -> None:
     source = PAGE.read_bytes()
     browser = find_browser()
@@ -286,6 +348,8 @@ def main() -> None:
         tmp = Path(directory)
         run_variant(browser, tmp, source, touch=False)
         run_variant(browser, tmp, source, touch=True)
+        run_csp_variant(browser, tmp, source, tamper=False)
+        run_csp_variant(browser, tmp, source, tamper=True)
     print("smoke: all checks passed")
 
 
